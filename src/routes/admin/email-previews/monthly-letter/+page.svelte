@@ -473,6 +473,16 @@
     gap: 1rem;
     min-width: 0;
   }
+  .letter-editor form {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .letter-editor form p {
+    margin: 0;
+  }
+  .letter-editor form :global(button[type="submit"]) {
+    justify-self: start;
+  }
   .letter-layout .letter-panel {
     margin-bottom: 0;
   }
