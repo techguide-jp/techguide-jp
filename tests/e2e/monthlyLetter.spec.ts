@@ -27,7 +27,7 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
 }) => {
   const sendMonth = addMonths(currentJstMonth(), 1);
   const letterBody =
-    "## 今月のお手紙\n\n- **来月の予定**\n  [最近の動画](https://example.com/video)をご覧ください。\n- いつもありがとうございます。";
+    "## 今月のお手紙\n\n---\n\n- **来月の予定**\n  [最近の動画](https://example.com/video)をご覧ください。\n- いつもありがとうございます。";
   await page.goto("/__e2e/login");
   await page.getByRole("link", { name: "管理モード" }).click();
   await page.getByRole("link", { name: "メール通知", exact: true }).click();
@@ -72,6 +72,7 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
     preview.getByRole("heading", { name: "今月のお手紙", exact: true }),
   ).toBeVisible();
   await expect(preview.locator("li strong")).toHaveText("来月の予定");
+  await expect(preview.getByRole("separator")).toHaveCount(2);
   const videoLink = preview.getByText("最近の動画", { exact: true });
   await expect(videoLink).toHaveAttribute("aria-disabled", "true");
   await expect(videoLink).not.toHaveAttribute("href");

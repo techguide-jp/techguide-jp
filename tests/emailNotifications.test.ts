@@ -91,6 +91,8 @@ describe("email notification templates", () => {
       "3. 最初の手順",
       "4. 次の手順",
       "",
+      "---",
+      "",
       "<b>そのまま表示</b> [別の資料](ftp://example.com/file)",
     ].join("\r\n");
     const input = {
@@ -131,12 +133,14 @@ describe("email notification templates", () => {
       expect(message.html).toContain("最近の動画</a>をご覧ください。");
       expect(message.html).toContain("<code>guide</code>");
       expect(message.html).toContain('<ol start="3"');
+      expect(message.html).toMatch(/<\/ol><hr [^>]+><p [^>]+>&lt;b&gt;/);
       expect(message.html).toContain("&lt;b&gt;そのまま表示&lt;/b&gt;");
       expect(message.html).not.toContain('href="ftp:');
       expect(message.text).toContain(
         "- イベントを開催します\n  最近の動画 (https://example.com/watch?id=1&source=mail)をご覧ください。",
       );
       expect(message.text).toContain("3. 最初の手順\n4. 次の手順");
+      expect(message.text).toContain("\n\n---\n\n<b>そのまま表示</b>");
     }
   });
 

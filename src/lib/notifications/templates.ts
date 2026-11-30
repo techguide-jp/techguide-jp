@@ -28,6 +28,7 @@ const escapeHtml = (value: string): string =>
 type LetterBlock =
   | { kind: "paragraph"; lines: string[] }
   | { kind: "heading"; level: number; text: string }
+  | { kind: "divider" }
   | { kind: "list"; start: number | null; items: string[][] };
 
 const readLetterBlocks = (body: string): LetterBlock[] => {
@@ -35,6 +36,11 @@ const readLetterBlocks = (body: string): LetterBlock[] => {
   let current: LetterBlock | undefined;
   for (const line of body.split(/\r\n?|\n/)) {
     if (!line.trim()) {
+      current = undefined;
+      continue;
+    }
+    if (/^ {0,3}-{3,}[ \t]*$/.test(line)) {
+      blocks.push({ kind: "divider" });
       current = undefined;
       continue;
     }
@@ -107,6 +113,12 @@ const renderLetterLines = (lines: string[]) => {
 
 const renderLetterBody = (body: string) => {
   const blocks = readLetterBlocks(body).map((block) => {
+    if (block.kind === "divider") {
+      return {
+        text: "---",
+        html: '<hr style="margin:20px 0;border:0;border-top:1px solid #cbd5e1;">',
+      };
+    }
     if (block.kind === "list") {
       const items = block.items.map(renderLetterLines);
       const tag = block.start === null ? "ul" : "ol";

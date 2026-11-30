@@ -169,8 +169,8 @@
         />
         <p id="letter-fallback" class="muted">
           本文とデフォルト文では Markdown
-          で太字・リンク・見出し・箇条書きを使えます。
-          空欄で保存すると、共通設定のデフォルト文で配信します。
+          で太字・リンク・見出し・箇条書きを使えます。単独の行に
+          <code>---</code> と書くと区切り線になります。 空欄で保存すると、共通設定のデフォルト文で配信します。
         </p>
         <ActionSubmit
           actionName="save-letter"
