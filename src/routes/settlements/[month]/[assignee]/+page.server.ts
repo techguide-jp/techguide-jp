@@ -1,9 +1,13 @@
 import { readMonthlyFeedbackInput } from "$lib/monthlyFeedback";
+import { currentJstMonth } from "$lib/month";
 import {
   loadMonthlyFeedbackForViewer,
   saveOwnMonthlyFeedback,
 } from "$lib/server/settlements/monthlyFeedbackService";
-import { readPreferencesInput } from "$lib/workerPreferences";
+import {
+  outdatedPreferencesFormMessage,
+  readPreferencesInput,
+} from "$lib/workerPreferences";
 import {
   loadPreferencesForViewer,
   updateOwnPreferences,
@@ -45,7 +49,11 @@ export const load = async (event) => {
       assignee,
       viewer,
     ),
-    preferences: await loadPreferencesForViewer(assignee, viewer),
+    preferences: await loadPreferencesForViewer(
+      assignee,
+      viewer,
+      currentJstMonth(),
+    ),
     month: event.params.month,
     requestedForm: event.url.searchParams.get("form"),
     assignee,
@@ -70,6 +78,11 @@ export const actions = {
     const preferencesInput = readPreferencesInput(
       await event.request.formData(),
     );
+    if (!preferencesInput || preferencesInput.month !== currentJstMonth())
+      return fail(409, {
+        scope: "preferences",
+        message: outdatedPreferencesFormMessage,
+      });
     try {
       const result = await updateOwnPreferences(
         event.params.assignee,

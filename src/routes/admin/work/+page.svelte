@@ -205,7 +205,7 @@
           </div>
           {#if worker.availabilityNote || worker.selfAssignmentNote}
             <div class="summary-group">
-              <span class="summary-label">稼働・希望</span>
+              <span class="summary-label">以前の稼働・仕事の希望</span>
               {#if worker.availabilityNote}
                 <p class="summary-text">{worker.availabilityNote}</p>
               {/if}

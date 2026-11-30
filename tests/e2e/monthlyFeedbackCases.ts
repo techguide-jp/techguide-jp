@@ -3,7 +3,7 @@ import { assignCompletedIssueMonth } from "./completionMonthCases";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { settlementSnapshotV1 } from "../fixtures/settlementSnapshotV1";
-import { preferenceQuestions } from "../../src/lib/workerPreferences";
+import { defaultWorkerSurveyQuestions } from "../../src/lib/workerPreferences";
 import { feedbackQuestions } from "../../src/lib/monthlyFeedback";
 const detail = "/settlements/2026-08/worker";
 const privateText = "本人専用の振り返り-秘密の識別文字列";
@@ -154,9 +154,7 @@ export const registerMonthlyFeedbackTests = (): void => {
       ).toHaveValue("再申請前の質問");
     });
 
-    test("既存値を引き継ぎ、精算なしで保存した希望が画面間で一致する", async ({
-      page,
-    }) => {
+    test("旧回答を保全し、精算なしで新設問に回答できる", async ({ page }) => {
       await withDb(async (sql) => {
         await sql`INSERT INTO worker_profiles (login, display_name, availability_note, self_assignment_note) VALUES ('worker', '作業者', '既存の平日夜', '既存の開発希望')`;
       });
@@ -164,18 +162,16 @@ export const registerMonthlyFeedbackTests = (): void => {
       await page.goto("/workers/worker");
       await page.waitForLoadState("networkidle");
       await expect(
-        page.getByLabel(preferenceQuestions.availabilityNote),
-      ).toHaveValue("既存の平日夜");
+        page.getByLabel(defaultWorkerSurveyQuestions[0].label),
+      ).toHaveValue("");
       await expect(
-        page.getByLabel(preferenceQuestions.selfAssignmentNote),
-      ).toHaveValue("既存の開発希望");
+        page.getByLabel(defaultWorkerSurveyQuestions[1].label),
+      ).toHaveValue("");
       await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
       await page
         .getByRole("radio", { name: "条件次第で検討したい", exact: true })
         .check();
-      await page
-        .getByLabel(preferenceQuestions.partnerConditions)
-        .fill("リモート中心");
+      await page.getByLabel(defaultWorkerSurveyQuestions[2].label).fill("写真");
       await page
         .getByRole("button", { name: "希望を保存", exact: true })
         .click();
@@ -183,20 +179,20 @@ export const registerMonthlyFeedbackTests = (): void => {
       await page.goto("/workers/worker");
       await page.waitForLoadState("networkidle");
       await expect(
-        page.getByLabel(preferenceQuestions.availabilityNote),
-      ).toHaveValue("既存の平日夜");
+        page.getByLabel(defaultWorkerSurveyQuestions[0].label),
+      ).toHaveValue("");
       await expect(
-        page.getByLabel(preferenceQuestions.partnerConditions),
-      ).toHaveValue("リモート中心");
+        page.getByLabel(defaultWorkerSurveyQuestions[2].label),
+      ).toHaveValue("写真");
       await page
-        .getByLabel(preferenceQuestions.availabilityNote)
-        .fill("週10時間");
+        .getByLabel(defaultWorkerSurveyQuestions[0].label)
+        .fill("約束を守る");
       await page
         .getByRole("radio", { name: "現時点では希望しない", exact: true })
         .check();
       await expect(
-        page.getByLabel(preferenceQuestions.partnerConditions),
-      ).toHaveCount(0);
+        page.getByLabel(defaultWorkerSurveyQuestions[2].label),
+      ).toHaveValue("写真");
       await page
         .getByRole("button", { name: "希望を保存", exact: true })
         .click();
@@ -204,8 +200,8 @@ export const registerMonthlyFeedbackTests = (): void => {
       await page.goto("/workers/worker");
       await page.waitForLoadState("networkidle");
       await expect(
-        page.getByLabel(preferenceQuestions.availabilityNote),
-      ).toHaveValue("週10時間");
+        page.getByLabel(defaultWorkerSurveyQuestions[0].label),
+      ).toHaveValue("約束を守る");
       await withDb(async (sql) => {
         expect(await sql`SELECT * FROM monthly_work_submissions`).toHaveLength(
           0,
@@ -213,11 +209,14 @@ export const registerMonthlyFeedbackTests = (): void => {
         expect(await sql`SELECT * FROM email_notification_events`).toHaveLength(
           0,
         );
-        expect(
-          (
-            await sql`SELECT partner_conditions FROM worker_profiles WHERE login = 'worker'`
-          )[0].partner_conditions,
-        ).toBe("");
+        const [profile] =
+          await sql`SELECT availability_note, self_assignment_note, responses->2->>'answer' AS recent_interest_note, partner_interest FROM worker_profiles JOIN monthly_worker_survey_responses ON worker_login = login WHERE login = 'worker' AND send_month = ${currentJstMonth()}`;
+        expect(profile).toMatchObject({
+          availability_note: "既存の平日夜",
+          self_assignment_note: "既存の開発希望",
+          recent_interest_note: "写真",
+          partner_interest: "not_interested",
+        });
       });
       await page.goto(detail);
       await page.waitForLoadState("networkidle");
@@ -225,7 +224,7 @@ export const registerMonthlyFeedbackTests = (): void => {
         page.getByRole("heading", { name: "現在の希望", exact: true }),
       ).toHaveCount(0);
       await expect(
-        page.getByLabel(preferenceQuestions.availabilityNote),
+        page.getByLabel(defaultWorkerSurveyQuestions[0].label),
       ).toHaveCount(0);
       await page.setViewportSize({ width: 390, height: 844 });
       expect(
@@ -282,6 +281,9 @@ export const registerMonthlyFeedbackTests = (): void => {
               privateReflection: "書換",
               preferencesVersion: "0",
               partnerInterest: "interested",
+              surveyMonth: currentJstMonth(),
+              surveyVersion: "0",
+              answer: "不正な変更",
             },
           });
           expect([303, 400]).toContain(response.status());
@@ -351,7 +353,7 @@ export const registerMonthlyFeedbackTests = (): void => {
         .click();
       await expect(other.getByText("現在の希望を保存しました。")).toBeVisible();
       await page
-        .getByLabel(preferenceQuestions.availabilityNote)
+        .getByLabel(defaultWorkerSurveyQuestions[0].label)
         .fill("消してはいけない入力");
       await page
         .getByRole("radio", { name: "条件次第で検討したい", exact: true })
@@ -363,7 +365,7 @@ export const registerMonthlyFeedbackTests = (): void => {
         "別の画面で希望が更新されています",
       );
       await expect(
-        page.getByLabel(preferenceQuestions.availabilityNote),
+        page.getByLabel(defaultWorkerSurveyQuestions[0].label),
       ).toHaveValue("消してはいけない入力");
       await other.close();
     });

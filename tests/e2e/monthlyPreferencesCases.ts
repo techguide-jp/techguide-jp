@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { currentJstMonth } from "../../src/lib/month";
-import { preferenceQuestions } from "../../src/lib/workerPreferences";
+import { defaultWorkerSurveyQuestions } from "../../src/lib/workerPreferences";
 import { feedbackQuestions } from "../../src/lib/monthlyFeedback";
 import { assignCompletedIssueMonth } from "./completionMonthCases";
 
@@ -24,6 +24,11 @@ const prepare = async (page: Page) => {
   await assignCompletedIssueMonth(page, currentJstMonth());
   await withDb(async (sql) => {
     await sql`INSERT INTO worker_profiles (login, display_name, availability_note, self_assignment_note, partner_interest, partner_conditions) VALUES ('tashua314', '作業者', '平日夜に週5時間', '設計から取り組みたい', 'conditional', 'リモート中心') ON CONFLICT (login) DO UPDATE SET availability_note = excluded.availability_note, self_assignment_note = excluded.self_assignment_note, partner_interest = excluded.partner_interest, partner_conditions = excluded.partner_conditions`;
+    const responses = defaultWorkerSurveyQuestions.map((question, index) => ({
+      ...question,
+      answer: ["相手の話を聴く", "地域イベントを手伝ったこと", "写真"][index],
+    }));
+    await sql`INSERT INTO monthly_worker_survey_responses (worker_login, send_month, responses, survey_version) VALUES ('tashua314', ${currentJstMonth()}, ${sql.json(responses)}, 0)`;
   });
   await page.goto(detail());
   await page.waitForLoadState("networkidle");
@@ -50,21 +55,22 @@ export const registerMonthlyPreferencesTests = (): void => {
         page.getByRole("heading", { name: "現在の希望", exact: true }),
       ).toHaveCount(0);
       await expect(
-        page.getByLabel(preferenceQuestions.availabilityNote),
+        page.getByLabel(defaultWorkerSurveyQuestions[0].label),
       ).toHaveCount(0);
       await expect(modal(page)).toHaveCount(0);
       // 詳細表示後に更新されたプロフィールも、申請完了時の再取得で引き継ぐ。
       await withDb(async (sql) => {
-        await sql`UPDATE worker_profiles SET availability_note = '最新の週8時間', preferences_version = preferences_version + 1 WHERE login = 'tashua314'`;
+        await sql`UPDATE monthly_worker_survey_responses SET responses = jsonb_set(responses, '{0,answer}', to_jsonb('丁寧に話を聴く'::text)) WHERE worker_login = 'tashua314' AND send_month = ${currentJstMonth()}`;
+        await sql`UPDATE worker_profiles SET preferences_version = preferences_version + 1 WHERE login = 'tashua314'`;
       });
       await submit(page);
       const dialog = modal(page);
       await expect(
-        dialog.getByLabel(preferenceQuestions.availabilityNote),
-      ).toHaveValue("最新の週8時間");
+        dialog.getByLabel(defaultWorkerSurveyQuestions[0].label),
+      ).toHaveValue("丁寧に話を聴く");
       await expect(
-        dialog.getByLabel(preferenceQuestions.selfAssignmentNote),
-      ).toHaveValue("設計から取り組みたい");
+        dialog.getByLabel(defaultWorkerSurveyQuestions[1].label),
+      ).toHaveValue("地域イベントを手伝ったこと");
       await expect(
         dialog.getByRole("radio", {
           name: "条件次第で検討したい",
@@ -72,8 +78,8 @@ export const registerMonthlyPreferencesTests = (): void => {
         }),
       ).toBeChecked();
       await expect(
-        dialog.getByLabel(preferenceQuestions.partnerConditions),
-      ).toHaveValue("リモート中心");
+        dialog.getByLabel(defaultWorkerSurveyQuestions[2].label),
+      ).toHaveValue("写真");
       await expect(dialog.getByRole("heading")).toBeFocused();
       for (let i = 0; i < 12; i++) {
         await page.keyboard.press("Tab");
@@ -100,8 +106,8 @@ export const registerMonthlyPreferencesTests = (): void => {
         path: testInfo.outputPath("monthly-preferences-mobile.png"),
       });
       await dialog
-        .getByLabel(preferenceQuestions.availabilityNote)
-        .fill("週10時間");
+        .getByLabel(defaultWorkerSurveyQuestions[0].label)
+        .fill("小さな約束を守る");
       await dialog
         .getByRole("radio", { name: "現時点では希望しない", exact: true })
         .check();
@@ -114,17 +120,20 @@ export const registerMonthlyPreferencesTests = (): void => {
       ).toBeVisible();
       await page.goto("/workers/tashua314");
       await expect(
-        page.getByLabel(preferenceQuestions.availabilityNote),
-      ).toHaveValue("週10時間");
+        page.getByLabel(defaultWorkerSurveyQuestions[0].label),
+      ).toHaveValue("小さな約束を守る");
       await expect(
-        page.getByLabel(preferenceQuestions.selfAssignmentNote),
-      ).toHaveValue("設計から取り組みたい");
+        page.getByLabel(defaultWorkerSurveyQuestions[1].label),
+      ).toHaveValue("地域イベントを手伝ったこと");
       await withDb(async (sql) => {
         const [profile] =
-          await sql`SELECT availability_note, partner_conditions, preferences_version FROM worker_profiles WHERE login = 'tashua314'`;
+          await sql`SELECT responses->0->>'answer' AS values_note, availability_note, self_assignment_note, partner_conditions, partner_interest, preferences_version FROM worker_profiles JOIN monthly_worker_survey_responses ON worker_login = login WHERE login = 'tashua314' AND send_month = ${currentJstMonth()}`;
         expect(profile).toMatchObject({
-          availability_note: "週10時間",
-          partner_conditions: "",
+          values_note: "小さな約束を守る",
+          availability_note: "平日夜に週5時間",
+          self_assignment_note: "設計から取り組みたい",
+          partner_conditions: "リモート中心",
+          partner_interest: "not_interested",
           preferences_version: 2,
         });
         expect(
@@ -166,9 +175,9 @@ export const registerMonthlyPreferencesTests = (): void => {
       await expect(modal(page)).toHaveCount(0);
       await withDb(async (sql) => {
         const [profile] =
-          await sql`SELECT availability_note, preferences_version FROM worker_profiles WHERE login = 'tashua314'`;
+          await sql`SELECT responses->0->>'answer' AS values_note, preferences_version FROM worker_profiles JOIN monthly_worker_survey_responses ON worker_login = login WHERE login = 'tashua314' AND send_month = ${currentJstMonth()}`;
         expect(profile).toMatchObject({
-          availability_note: "平日夜に週5時間",
+          values_note: "相手の話を聴く",
           preferences_version: 0,
         });
       });
@@ -180,11 +189,12 @@ export const registerMonthlyPreferencesTests = (): void => {
       await prepare(page);
       await submit(page);
       await withDb(async (sql) => {
-        await sql`UPDATE worker_profiles SET availability_note = '別画面の最新値', preferences_version = preferences_version + 1 WHERE login = 'tashua314'`;
+        await sql`UPDATE monthly_worker_survey_responses SET responses = jsonb_set(responses, '{0,answer}', to_jsonb('別画面の最新値'::text)) WHERE worker_login = 'tashua314' AND send_month = ${currentJstMonth()}`;
+        await sql`UPDATE worker_profiles SET preferences_version = preferences_version + 1 WHERE login = 'tashua314'`;
       });
       const dialog = modal(page);
       await dialog
-        .getByLabel(preferenceQuestions.availabilityNote)
+        .getByLabel(defaultWorkerSurveyQuestions[0].label)
         .fill("消してはいけない入力");
       await dialog
         .getByRole("button", { name: "変更を保存", exact: true })
@@ -193,7 +203,7 @@ export const registerMonthlyPreferencesTests = (): void => {
         "別の画面で希望が更新されています",
       );
       await expect(
-        dialog.getByLabel(preferenceQuestions.availabilityNote),
+        dialog.getByLabel(defaultWorkerSurveyQuestions[0].label),
       ).toHaveValue("消してはいけない入力");
       await expect(
         dialog.getByRole("button", { name: "変更を保存", exact: true }),
@@ -203,8 +213,8 @@ export const registerMonthlyPreferencesTests = (): void => {
           await sql`SELECT * FROM monthly_work_submissions WHERE assignee_login = 'tashua314'`,
         ).toHaveLength(1);
         const [profile] =
-          await sql`SELECT availability_note FROM worker_profiles WHERE login = 'tashua314'`;
-        expect(profile.availability_note).toBe("別画面の最新値");
+          await sql`SELECT responses->0->>'answer' AS values_note FROM monthly_worker_survey_responses WHERE worker_login = 'tashua314' AND send_month = ${currentJstMonth()}`;
+        expect(profile.values_note).toBe("別画面の最新値");
       });
     });
 
@@ -253,10 +263,10 @@ export const registerMonthlyPreferencesTests = (): void => {
         await fallback.goto(detail());
         await submit(fallback);
         await expect(
-          modal(fallback).getByLabel(preferenceQuestions.availabilityNote),
-        ).toHaveValue("平日夜に週5時間");
+          modal(fallback).getByLabel(defaultWorkerSurveyQuestions[0].label),
+        ).toHaveValue("相手の話を聴く");
         await modal(fallback)
-          .getByLabel(preferenceQuestions.availabilityNote)
+          .getByLabel(defaultWorkerSurveyQuestions[0].label)
           .fill("JSなしで保存");
         await modal(fallback)
           .getByRole("button", { name: "変更を保存", exact: true })
@@ -267,7 +277,7 @@ export const registerMonthlyPreferencesTests = (): void => {
         ).toBeVisible();
         await fallback.goto("/workers/tashua314");
         await expect(
-          fallback.getByLabel(preferenceQuestions.availabilityNote),
+          fallback.getByLabel(defaultWorkerSurveyQuestions[0].label),
         ).toHaveValue("JSなしで保存");
       } finally {
         await context.close();

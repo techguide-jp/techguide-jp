@@ -6,6 +6,8 @@ import {
   emailNotificationEvents,
   monthlyWorkerLetters,
   monthlyWorkerLetterSettings,
+  monthlyWorkerSurveys,
+  monthlyWorkerSurveyResponses,
   githubProjectStatusSyncs,
   issueCompletionReports,
   issueHourlyRates,
@@ -35,6 +37,8 @@ export const POST = async () => {
   await db.delete(emailDeliveries);
   await db.delete(emailNotificationEvents);
   await db.delete(monthlyWorkerLetters);
+  await db.delete(monthlyWorkerSurveys);
+  await db.delete(monthlyWorkerSurveyResponses);
   await db
     .insert(monthlyWorkerLetterSettings)
     .values(defaultMonthlyLetterTemplates)

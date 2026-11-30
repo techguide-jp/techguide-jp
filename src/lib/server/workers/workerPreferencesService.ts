@@ -1,41 +1,67 @@
 import { z } from "zod";
-import type {
-  WorkerPreferencesInput,
-  WorkerPreferencesView,
+import {
+  defaultWorkerSurveyQuestions,
+  isPublishedWorkerSurveyMonth,
+  outdatedPreferencesFormMessage,
+  preferenceAnswerMaxLength,
+  surveyQuestionLimit,
+  type WorkerPreferencesInput,
+  type WorkerPreferencesView,
 } from "$lib/workerPreferences";
-import { getWorkerProfile } from "$lib/server/workers/workerProfileRepository";
-import { saveWorkerPreferences } from "$lib/server/workers/workerPreferencesRepository";
+import {
+  getMonthlyWorkerSurvey,
+  getWorkerSurveyProfile,
+  saveWorkerPreferences,
+} from "$lib/server/workers/workerPreferencesRepository";
 
 const inputSchema = z.object({
-  availabilityNote: z
-    .string()
-    .max(2000)
-    .transform((value) => value.trim()),
-  selfAssignmentNote: z
-    .string()
-    .max(2000)
-    .transform((value) => value.trim()),
+  month: z.string().refine(isPublishedWorkerSurveyMonth),
+  surveyVersion: z.number().int().min(0).max(2147483647),
+  answers: z
+    .array(
+      z
+        .string()
+        .max(preferenceAnswerMaxLength)
+        .transform((value) => value.trim()),
+    )
+    .min(1)
+    .max(surveyQuestionLimit),
   partnerInterest: z.enum(["interested", "conditional", "not_interested"]),
-  partnerConditions: z
-    .string()
-    .max(2000)
-    .transform((value) => value.trim()),
-  version: z.number().int().nonnegative(),
+  version: z.number().int().min(0).max(2147483646),
 });
+
 type Viewer = { login: string; isAdmin: boolean };
+
 export const loadPreferencesForViewer = async (
   login: string,
   viewer: Viewer,
+  month: string,
 ): Promise<WorkerPreferencesView | null> => {
-  if (viewer.login !== login && !viewer.isAdmin) return null;
-  const profile = await getWorkerProfile(login);
+  if (
+    (viewer.login !== login && !viewer.isAdmin) ||
+    !isPublishedWorkerSurveyMonth(month)
+  )
+    return null;
+  const [saved, survey] = await Promise.all([
+    getWorkerSurveyProfile(login, month),
+    getMonthlyWorkerSurvey(month),
+  ]);
+  const response = saved?.response;
+  // 既回答の表示と編集には、その人が回答した時点の設問を使う。
+  const questions =
+    response?.responses.map(({ label, hint }) => ({ label, hint })) ??
+    survey?.questions ??
+    defaultWorkerSurveyQuestions;
   return {
-    availabilityNote: profile?.availabilityNote ?? "",
-    selfAssignmentNote: profile?.selfAssignmentNote ?? "",
-    partnerInterest: profile?.partnerInterest ?? "",
-    partnerConditions: profile?.partnerConditions ?? "",
-    version: profile?.preferencesVersion ?? 0,
-    updatedAt: profile?.preferencesUpdatedAt ?? profile?.updatedAt ?? null,
+    month,
+    surveyVersion: response?.surveyVersion ?? survey?.version ?? 0,
+    questions,
+    answers:
+      response?.responses.map(({ answer }) => answer) ??
+      questions.map(() => ""),
+    partnerInterest: saved?.partnerInterest ?? "",
+    version: saved?.version ?? 0,
+    updatedAt: response?.updatedAt ?? null,
   };
 };
 
@@ -52,14 +78,29 @@ export const updateOwnPreferences = async (
       ok: false,
       message: "参画希望を選択し、各項目を2,000文字以内で入力してください。",
     };
-  const saved = await saveWorkerPreferences(login, {
-    ...parsed.data,
-    // 希望しないに変えた後、古い案件条件を運営が現行の希望として使わないよう消去する。
-    partnerConditions:
-      parsed.data.partnerInterest === "not_interested"
-        ? ""
-        : parsed.data.partnerConditions,
-  });
+
+  const { answers, ...entry } = parsed.data;
+  const form = await loadPreferencesForViewer(
+    login,
+    { login: actorLogin, isAdmin: false },
+    entry.month,
+  );
+  if (
+    !form ||
+    form.surveyVersion !== entry.surveyVersion ||
+    form.questions.length !== answers.length
+  ) {
+    return { ok: false, message: outdatedPreferencesFormMessage };
+  }
+
+  const saved = await saveWorkerPreferences(
+    login,
+    entry,
+    form.questions.map((question, index) => ({
+      ...question,
+      answer: answers[index],
+    })),
+  );
   return saved
     ? { ok: true }
     : {

@@ -7,7 +7,8 @@ import {
   monthlyLetterAdminHref,
   renderMonthlyLetterTemplate,
 } from "$lib/monthlyLetter";
-import { workerPreferencesEntryHref } from "$lib/workerPreferences";
+import { addMonths } from "$lib/month";
+import { workerSurveyEntryHref } from "$lib/workerPreferences";
 
 const escapeHtml = (value: string): string =>
   value.replace(
@@ -141,8 +142,8 @@ const buildEmailContent = (
         renderMonthlyLetterTemplate(templates.defaultBody, input.month),
       introduction:
         settlementMessages[input.monthlySubmissionStatus ?? "not_required"],
-      actionLabel: "アンケートで現在の希望を確認・更新する",
-      actionPath: workerPreferencesEntryHref,
+      actionLabel: "今月のアンケートに回答する",
+      actionPath: workerSurveyEntryHref(addMonths(input.month, 1)),
       showSettlementLink: applicationRequired,
       details: [],
     };

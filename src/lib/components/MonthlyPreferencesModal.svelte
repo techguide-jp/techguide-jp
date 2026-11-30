@@ -4,6 +4,7 @@
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import WorkerPreferencesFields from "$lib/components/WorkerPreferencesFields.svelte";
   import { dismissOnBackdrop } from "$lib/dialogBackdrop";
+  import { formatMonthLabel } from "$lib/month";
   import type {
     WorkerPreferencesInput,
     WorkerPreferencesView,
@@ -27,7 +28,12 @@
   let pendingAction = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
   const feedback = $derived(result?.scope === "preferences" ? result : null);
-  const input = $derived(feedback?.preferencesInput ?? preferences);
+  const input = $derived(
+    feedback?.preferencesInput?.month === preferences.month &&
+      feedback.preferencesInput.surveyVersion === preferences.surveyVersion
+      ? feedback.preferencesInput
+      : preferences,
+  );
 
   $effect(() => {
     if (!dialog) return;
@@ -111,13 +117,18 @@
     </h2>
     <p class="ok">月次確定申請は完了しています。</p>
     <p id="monthly-preferences-description" class="muted">
-      プロフィールに登録されている希望を表示しています。変更があれば書き換えて保存してください。保存内容はプロフィールにも反映されます。
+      {formatMonthLabel(
+        preferences.month,
+      )}配信分のアンケートです。回答はプロフィールでも確認・更新できます。
     </p>
   </header>
   <form method="POST" action="?/savePreferences" use:enhance={submit}>
     <fieldset disabled={pendingAction !== null}>
       {#key JSON.stringify(input)}
-        <WorkerPreferencesFields initial={input} />
+        <WorkerPreferencesFields
+          initial={input}
+          questions={preferences.questions}
+        />
       {/key}
     </fieldset>
     {#if errorMessage || feedback?.message}

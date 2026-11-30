@@ -127,6 +127,13 @@
       "when": 1794647997217,
       "tag": "0017_monthly_letter_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796032190000,
+      "tag": "0018_monthly_worker_surveys",
+      "breakpoints": true
     }
   ]
 }

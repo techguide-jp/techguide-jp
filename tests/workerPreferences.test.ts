@@ -1,72 +1,96 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addMonths, currentJstMonth } from "$lib/month";
 import {
   loadPreferencesForViewer,
   updateOwnPreferences,
 } from "$lib/server/workers/workerPreferencesService";
-import { getWorkerProfile } from "$lib/server/workers/workerProfileRepository";
-import { saveWorkerPreferences } from "$lib/server/workers/workerPreferencesRepository";
-import type { WorkerPreferencesInput } from "$lib/workerPreferences";
-vi.mock("$lib/server/workers/workerProfileRepository", () => ({
-  getWorkerProfile: vi.fn(),
-}));
+import {
+  getMonthlyWorkerSurvey,
+  getWorkerSurveyProfile,
+  saveWorkerPreferences,
+} from "$lib/server/workers/workerPreferencesRepository";
+import {
+  defaultWorkerSurveyQuestions,
+  readPreferencesInput,
+  type WorkerPreferencesInput,
+} from "$lib/workerPreferences";
+
 vi.mock("$lib/server/workers/workerPreferencesRepository", () => ({
+  getMonthlyWorkerSurvey: vi.fn(),
+  getWorkerSurveyProfile: vi.fn(),
   saveWorkerPreferences: vi.fn(),
 }));
+const month = currentJstMonth();
+const viewer = { login: "worker", isAdmin: false };
 const input: WorkerPreferencesInput = {
-  availabilityNote: "平日夜",
-  selfAssignmentNote: "開発",
+  month,
+  surveyVersion: 0,
+  answers: ["小さな約束を守る", "イベントを企画したこと", "写真"],
   partnerInterest: "conditional",
-  partnerConditions: "リモート",
   version: 0,
 };
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getMonthlyWorkerSurvey).mockResolvedValue(null);
+  vi.mocked(getWorkerSurveyProfile).mockResolvedValue(null);
   vi.mocked(saveWorkerPreferences).mockResolvedValue(true);
 });
-describe("現在の希望", () => {
-  it("既存プロフィールを初期値にし、参画意向を勝手に埋めない", async () => {
-    vi.mocked(getWorkerProfile).mockResolvedValue({
-      login: "worker",
-      displayName: "作業者",
-      skills: [],
-      slackMemberId: "",
-      specialtyNote: "",
-      availabilityNote: "既存の稼働目安",
-      selfAssignmentNote: "既存の希望",
-      partnerInterest: null,
-      partnerConditions: "",
-      preferencesVersion: 0,
-      preferencesUpdatedAt: null,
-      adminNote: "非公開",
-      adminNoteUpdatedAt: null,
-      adminNoteUpdatedBy: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    const result = await loadPreferencesForViewer("worker", {
-      login: "worker",
-      isAdmin: false,
-    });
-    expect(result).toMatchObject({
-      availabilityNote: "既存の稼働目安",
-      selfAssignmentNote: "既存の希望",
+
+describe("月次アンケート", () => {
+  it("未設定の月は初期の3問を表示し、未回答の参画意向は空欄にする", async () => {
+    expect(await loadPreferencesForViewer("worker", viewer, month)).toEqual({
+      month,
+      surveyVersion: 0,
+      questions: defaultWorkerSurveyQuestions,
+      answers: ["", "", ""],
       partnerInterest: "",
+      version: 0,
+      updatedAt: null,
     });
-    expect(result).not.toHaveProperty("adminNote");
   });
-  it("第三者には希望を読み取らず、管理者も本人の代わりに更新できない", async () => {
+
+  it("回答済みの月は、保存時点の設問と回答を表示する", async () => {
+    const previous = addMonths(month, -1);
+    vi.mocked(getWorkerSurveyProfile).mockResolvedValue({
+      partnerInterest: "conditional",
+      version: 2,
+      response: {
+        workerLogin: "worker",
+        sendMonth: previous,
+        responses: [{ label: "前月の質問", hint: "", answer: "前月の回答" }],
+        surveyVersion: 1,
+        updatedAt: new Date(),
+      },
+    });
     expect(
-      await loadPreferencesForViewer("worker", {
-        login: "other",
-        isAdmin: false,
-      }),
+      await loadPreferencesForViewer("worker", viewer, previous),
+    ).toMatchObject({
+      month: previous,
+      questions: [{ label: "前月の質問", hint: "" }],
+      surveyVersion: 1,
+      answers: ["前月の回答"],
+    });
+  });
+
+  it("未公開の月と第三者には回答を表示せず、管理者による代理更新も拒否する", async () => {
+    expect(
+      await loadPreferencesForViewer("worker", viewer, addMonths(month, 1)),
     ).toBeNull();
-    expect(getWorkerProfile).not.toHaveBeenCalled();
+    expect(
+      await loadPreferencesForViewer(
+        "worker",
+        { login: "other", isAdmin: false },
+        month,
+      ),
+    ).toBeNull();
+    expect(getWorkerSurveyProfile).not.toHaveBeenCalled();
     expect((await updateOwnPreferences("worker", "admin", input)).ok).toBe(
       false,
     );
     expect(saveWorkerPreferences).not.toHaveBeenCalled();
   });
+
   it.each(["", "unknown"])("参画希望 %s を拒否する", async (interest) => {
     expect(
       (
@@ -79,7 +103,9 @@ describe("現在の希望", () => {
     ).toBe(false);
     expect(saveWorkerPreferences).not.toHaveBeenCalled();
   });
-  it("希望しないへの変更は案件条件を消去する", async () => {
+
+  it("参画を希望しない場合も、配信月と設問を回答と一緒に保存する", async () => {
+    const { answers, ...entry } = input;
     expect(
       (
         await updateOwnPreferences("worker", "worker", {
@@ -90,18 +116,41 @@ describe("現在の希望", () => {
     ).toBe(true);
     expect(saveWorkerPreferences).toHaveBeenCalledWith(
       "worker",
-      expect.objectContaining({ partnerConditions: "" }),
+      { ...entry, partnerInterest: "not_interested" },
+      defaultWorkerSurveyQuestions.map((question, index) => ({
+        ...question,
+        answer: answers[index],
+      })),
     );
   });
-  it("上限超過と古い版を成功扱いにしない", async () => {
-    expect(
-      (
-        await updateOwnPreferences("worker", "worker", {
-          ...input,
-          availabilityNote: "あ".repeat(2001),
-        })
-      ).ok,
-    ).toBe(false);
+
+  it("新設問の入力欄がない旧フォームを空欄の回答として扱わない", () => {
+    const form = new FormData();
+    form.set("preferencesVersion", "0");
+    form.set("partnerInterest", "conditional");
+    form.set("availabilityNote", "旧設問の回答");
+    expect(readPreferencesInput(form)).toBeNull();
+    form.set("surveyMonth", month);
+    form.set("surveyVersion", "0");
+    form.append("answer", "");
+    form.append("answer", "");
+    form.append("answer", "");
+    expect(readPreferencesInput(form)).toEqual({
+      ...input,
+      answers: ["", "", ""],
+    });
+  });
+
+  it("上限超過・設問の版違い・同時更新を成功扱いにしない", async () => {
+    for (const candidate of [
+      { ...input, answers: ["あ".repeat(2001)] },
+      { ...input, answers: ["設問数の違う回答"] },
+      { ...input, surveyVersion: 1 },
+    ]) {
+      expect(
+        (await updateOwnPreferences("worker", "worker", candidate)).ok,
+      ).toBe(false);
+    }
     expect(saveWorkerPreferences).not.toHaveBeenCalled();
     vi.mocked(saveWorkerPreferences).mockResolvedValue(false);
     expect((await updateOwnPreferences("worker", "worker", input)).ok).toBe(

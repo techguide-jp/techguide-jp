@@ -52,7 +52,7 @@ describe("email notification templates", () => {
       );
       for (const body of [message.text, message.html]) {
         expect(body).toContain(guidance);
-        expect(body).toContain("https://example.com/work/preferences");
+        expect(body).toContain("https://example.com/work/preferences/2026-09");
         if (status === "required") {
           expect(body).not.toContain("2026年8月もありがとうございました。");
           expect(body).toContain(

@@ -1,9 +1,14 @@
-import { readPreferencesInput } from "$lib/workerPreferences";
+import {
+  isPublishedWorkerSurveyMonth,
+  outdatedPreferencesFormMessage,
+  readPreferencesInput,
+} from "$lib/workerPreferences";
+import { currentJstMonth } from "$lib/month";
 import {
   loadPreferencesForViewer,
   updateOwnPreferences,
 } from "$lib/server/workers/workerPreferencesService";
-import { fail, redirect } from "@sveltejs/kit";
+import { error, fail, redirect } from "@sveltejs/kit";
 import { requireAdmin, requireUser } from "$lib/server/auth/guards";
 import {
   loadPayoutAccountForViewer,
@@ -15,12 +20,18 @@ import {
   updateWorkerSelfProfile,
 } from "$lib/server/workers/workerProfileService";
 import { getNotificationContact } from "$lib/server/notifications/contactRepository";
+import { listAnsweredWorkerSurveyMonths } from "$lib/server/workers/workerPreferencesRepository";
 
 export const load = async (event) => {
   const user = requireUser(event);
   const login = event.params.login;
   if (!user.isAdmin && user.login !== login) {
     throw redirect(303, "/work");
+  }
+  const currentMonth = currentJstMonth();
+  const surveyMonth = event.url.searchParams.get("surveyMonth") ?? currentMonth;
+  if (!isPublishedWorkerSurveyMonth(surveyMonth)) {
+    error(404, "この月のアンケートは公開されていません。");
   }
 
   const profile = await loadWorkerProfile(login);
@@ -30,6 +41,10 @@ export const load = async (event) => {
     ? await getNotificationContact(login)
     : null;
 
+  const [preferences, answeredMonths] = await Promise.all([
+    loadPreferencesForViewer(login, user, surveyMonth),
+    listAnsweredWorkerSurveyMonths(login),
+  ]);
   return {
     profile: user.isAdmin
       ? profile
@@ -39,7 +54,10 @@ export const load = async (event) => {
           adminNoteUpdatedBy: null,
           adminNoteUpdatedAt: null,
         },
-    preferences: await loadPreferencesForViewer(login, user),
+    preferences,
+    surveyMonths: [...new Set([currentMonth, surveyMonth, ...answeredMonths])]
+      .sort()
+      .reverse(),
     payoutAccount,
     notificationContact,
     canViewNotificationContact,
@@ -53,6 +71,13 @@ export const actions = {
     const preferencesInput = readPreferencesInput(
       await event.request.formData(),
     );
+    const surveyMonth =
+      event.url.searchParams.get("surveyMonth") ?? currentJstMonth();
+    if (!preferencesInput || preferencesInput.month !== surveyMonth)
+      return fail(409, {
+        scope: "preferences",
+        message: outdatedPreferencesFormMessage,
+      });
     try {
       const result = await updateOwnPreferences(
         event.params.login,

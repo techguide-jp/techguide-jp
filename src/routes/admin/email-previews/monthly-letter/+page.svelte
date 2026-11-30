@@ -12,8 +12,12 @@
   import { formatMonthLabel } from "$lib/month";
   import { buildSettlementNotification } from "$lib/notifications/templates";
   import {
+    defaultWorkerSurveyQuestions,
     partnerInterestOptions,
-    preferenceQuestions,
+    partnerInterestQuestion,
+    surveyHintMaxLength,
+    surveyQuestionLimit,
+    surveyQuestionMaxLength,
   } from "$lib/workerPreferences";
   import type { PageProps } from "./$types";
 
@@ -32,8 +36,20 @@
     ...form?.templateInput,
     version: form?.templatesVersion ?? data.templates.version,
   });
+  const initialSurvey = () => ({
+    sendMonth: form?.surveyInput?.sendMonth ?? data.sendMonth,
+    version: form?.surveyInput?.version ?? data.survey?.version ?? 0,
+    questions: (
+      form?.surveyInput?.questions ??
+      data.survey?.questions ??
+      defaultWorkerSurveyQuestions
+    ).map((question) => ({ ...question })),
+  });
   let letterDraft = $state(initialLetter());
   let templatesDraft = $state(initialTemplates());
+  let surveyDraft = $state(initialSurvey());
+  const initiallyEditingSurvey = () => Boolean(form?.surveyInput);
+  let surveyEditorOpen = $state(initiallyEditingSurvey());
   let submissionStatus = $state<MonthlyLetterSubmissionStatus>("required");
   const preview = $derived(
     buildSettlementNotification(
@@ -59,14 +75,20 @@
   );
   const submit =
     (actionName: string): SubmitFunction =>
-    () => {
+    ({ cancel }) => {
+      if (pendingAction) {
+        cancel();
+        return;
+      }
       pendingAction = actionName;
       return async ({ result, update }) => {
         try {
           await update({ reset: false });
           if (result.type === "success") {
             if (actionName === "save-letter") letterDraft = initialLetter();
-            else templatesDraft = initialTemplates();
+            if (actionName === "save-templates")
+              templatesDraft = initialTemplates();
+            if (actionName === "save-survey") surveyDraft = initialSurvey();
           }
         } finally {
           pendingAction = null;
@@ -235,31 +257,95 @@
   aria-labelledby="survey-preview"
 >
   <h2 id="survey-preview">希望アンケートの設問</h2>
-  <p>作業者はプロフィールの「現在の希望」で回答します。</p>
+  <p>
+    {formatMonthLabel(
+      data.sendMonth,
+    )}配信分です。設問は配信月に入ると確定します。
+  </p>
+  {#if form?.surveyMessage}
+    <p class={form.surveyInput ? "form-error" : "notice"} role="status">
+      {form.surveyMessage}
+    </p>
+  {/if}
+  <details bind:open={surveyEditorOpen}>
+    <summary>設問を編集</summary>
+    <form
+      method="POST"
+      action="?/saveSurvey"
+      use:enhance={submit("save-survey")}
+    >
+      <input type="hidden" name="surveyMonth" value={surveyDraft.sendMonth} />
+      <input type="hidden" name="surveyVersion" value={surveyDraft.version} />
+      {#each surveyDraft.questions as question, index (question)}
+        <fieldset
+          class="survey-question"
+          disabled={pendingAction === "save-survey"}
+        >
+          <legend>設問 {index + 1}</legend>
+          <label class="profile-field">
+            質問文
+            <input
+              name="question"
+              required
+              maxlength={surveyQuestionMaxLength}
+              bind:value={question.label}
+            />
+          </label>
+          <label class="profile-field">
+            補足（任意）
+            <input
+              name="questionHint"
+              maxlength={surveyHintMaxLength}
+              bind:value={question.hint}
+            />
+          </label>
+          {#if surveyDraft.questions.length > 1}
+            <button
+              type="button"
+              class="button secondary"
+              onclick={() => surveyDraft.questions.splice(index, 1)}
+              aria-label={`設問 ${index + 1} を外す`}>この設問を外す</button
+            >
+          {/if}
+        </fieldset>
+      {/each}
+      <div class="survey-actions">
+        <button
+          type="button"
+          class="button secondary"
+          onclick={() => surveyDraft.questions.push({ label: "", hint: "" })}
+          disabled={pendingAction !== null ||
+            surveyDraft.questions.length >= surveyQuestionLimit}
+        >
+          設問を追加
+        </button>
+        <ActionSubmit
+          actionName="save-survey"
+          {pendingAction}
+          label="設問を保存"
+          pendingLabel="保存中..."
+          disabled={pendingAction !== null ||
+            surveyDraft.sendMonth !== data.sendMonth}
+        />
+      </div>
+    </form>
+  </details>
   <ol>
+    {#each surveyDraft.questions as question (question)}
+      <li>
+        {question.label || "（質問文を入力）"}
+        <small class="form-optional">任意</small>
+        {#if question.hint}<p class="form-hint">{question.hint}</p>{/if}
+      </li>
+    {/each}
     <li>
-      {preferenceQuestions.availabilityNote}
-      <small class="form-optional">任意</small>
-    </li>
-    <li>
-      {preferenceQuestions.selfAssignmentNote}
-      <small class="form-optional">任意</small>
-    </li>
-    <li>
-      {preferenceQuestions.partnerInterest}
+      {partnerInterestQuestion}
       <small class="form-required">必須</small>
       <ul>
         {#each partnerInterestOptions as option (option.value)}
           <li>{option.label}</li>
         {/each}
       </ul>
-    </li>
-    <li>
-      {preferenceQuestions.partnerConditions}
-      <small class="form-optional">任意</small>
-      <p class="form-hint">
-        「希望する」「条件次第で検討したい」を選んだ場合に表示されます。
-      </p>
     </li>
   </ol>
 </section>
@@ -310,6 +396,24 @@
   .survey-preview {
     margin-top: 1rem;
     max-width: 48rem;
+  }
+  .survey-question {
+    min-width: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .survey-question button {
+    justify-self: start;
+  }
+  .survey-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .survey-preview summary {
+    cursor: pointer;
+    font-weight: 600;
   }
   .survey-preview ol,
   .survey-preview ul {
