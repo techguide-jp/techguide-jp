@@ -10,3 +10,10 @@
 既存の通知イベントと配送履歴を使い、月初配信は既存の月・作業者単位の通知キーを引き継ぐ。月末の管理者向け通知は送信月単位で記録する。お手紙の保存先と通知種別を追加するマイグレーションを、機能の本番反映前に適用する。
 
 専用テスト環境で、月の長さによる日付の違い、申請状態ごとの文面、既存の通知キーによる重複防止、お手紙の保存と権限、ログイン後のアンケートへの復帰を確認する。
+
+## フォームの見直し基準
+
+- 設問と補足と入力欄をひとまとまりにし、設問同士は項目内より広く離す。編集と回答プレビューの境界を明示する。[デジタル庁の余白ガイド](https://design.digital.go.jp/dads/foundations/spacing/)
+- 選択肢は縦に並べ、入力と文字の間には標準文字サイズで10pxの余白を取る。選択肢の行全体を高さ48px以上の操作領域にする。[USWDSのチェックボックスガイド](https://designsystem.digital.gov/components/checkbox/)・[WCAGのターゲットサイズ](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum)
+- 保存に強い塗りを使い、設問を外す操作には枠を使う。処理結果は保存ボタンの近くに表示する。[デジタル庁のボタンガイド](https://design.digital.go.jp/dads/components/button/usage/)
+- スマートフォン幅でも、文字からの選択、キーボードのフォーカス位置、Spaceキーでの切り替えをブラウザテストで確認する。[WCAGのフォーカス表示](https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html)

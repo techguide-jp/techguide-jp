@@ -232,6 +232,7 @@ test("設問ごとに回答形式を設定し、単一選択と複数選択を�
   } finally {
     await sql.end();
   }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/__e2e/login?login=worker");
   await page.goto(workerSurveyEntryHref(month));
   await page.waitForLoadState("networkidle");
@@ -246,10 +247,28 @@ test("設問ごとに回答形式を設定し、単一選択と複数選択を�
   });
   const reading = multipleAnswer.getByRole("checkbox", { name: "読書" });
   const walking = multipleAnswer.getByRole("checkbox", { name: "散歩" });
+  const readingLabel = multipleAnswer.getByText("読書", { exact: true });
+  const [controlBox, textBox, rowBox] = await Promise.all([
+    reading.boundingBox(),
+    readingLabel.boundingBox(),
+    reading.locator("..").boundingBox(),
+  ]);
+  expect(
+    textBox!.x - (controlBox!.x + controlBox!.width),
+  ).toBeGreaterThanOrEqual(8);
+  expect(rowBox!.height).toBeGreaterThanOrEqual(48);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
   await textAnswer.fill("約束を守ること");
   await singleAnswer.selectOption("勉強会");
-  await reading.check();
-  await walking.check();
+  await readingLabel.click();
+  await expect(reading).toBeChecked();
+  await reading.press("Tab");
+  await expect(walking).toBeFocused();
+  await expect(walking.locator("..")).toHaveCSS("outline-style", "solid");
+  await walking.press("Space");
+  await expect(walking).toBeChecked();
   await page.getByRole("radio", { name: "現時点では希望しない" }).check();
   await page.getByRole("button", { name: "希望を保存" }).click();
   await expect(page.getByRole("status")).toContainText(
