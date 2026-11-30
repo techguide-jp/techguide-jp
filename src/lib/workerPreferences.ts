@@ -26,14 +26,27 @@ export const isSurveyQuestionFormat = (
 ): value is WorkerSurveyQuestionFormat =>
   typeof value === "string" && Object.hasOwn(surveyQuestionFormats, value);
 
-export type WorkerSurveyQuestion = { label: string; hint: string } & (
+export type WorkerSurveyQuestion = {
+  kind?: never;
+  label: string;
+  hint: string;
+  required?: boolean;
+} & (
   | { format?: "text"; options?: never }
   | { format: "single" | "multiple"; options: string[] }
 );
-export type WorkerSurveyResponse = string | string[];
-export type WorkerSurveyAnswer = WorkerSurveyQuestion & {
-  answer: WorkerSurveyResponse;
+export type WorkerPartnerQuestion = {
+  kind: "partnerInterest";
+  label: string;
+  required: boolean;
 };
+export type WorkerSurveyDefinitionQuestion =
+  | WorkerSurveyQuestion
+  | WorkerPartnerQuestion;
+export type WorkerSurveyResponse = string | string[];
+export type WorkerSurveyAnswer =
+  | (WorkerSurveyQuestion & { answer: WorkerSurveyResponse })
+  | (WorkerPartnerQuestion & { answer: PartnerInterest | "" });
 
 export const surveyMultipleAnswerField = (index: number) =>
   `answerChoices-${index}`;
@@ -68,6 +81,11 @@ export const outdatedPreferencesFormMessage =
 
 export const partnerInterestQuestion =
   "提携パートナー企業経由の他社業務委託案件への参画を希望しますか？";
+export const defaultWorkerPartnerQuestion: WorkerPartnerQuestion = {
+  kind: "partnerInterest",
+  label: partnerInterestQuestion,
+  required: true,
+};
 export const partnerInterestOptions = [
   { value: "interested", label: "希望する" },
   { value: "conditional", label: "条件次第で検討したい" },
@@ -85,6 +103,7 @@ export type WorkerPreferencesInput = {
 
 export type WorkerPreferencesView = WorkerPreferencesInput & {
   questions: readonly WorkerSurveyQuestion[];
+  partnerQuestion: WorkerPartnerQuestion;
   updatedAt: Date | string | null;
 };
 

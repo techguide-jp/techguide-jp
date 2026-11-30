@@ -1,4 +1,4 @@
-import { formatMonthLabel } from "$lib/month";
+import { addMonths, formatMonthLabel } from "$lib/month";
 
 export const monthlyLetterAdminHref = "/admin/email-previews/monthly-letter";
 export const monthlyLetterMaxLength = 4000;
@@ -23,5 +23,43 @@ export const defaultMonthlyLetterTemplates = {
 
 export type MonthlyLetterTemplates = typeof defaultMonthlyLetterTemplates;
 
-export const renderMonthlyLetterTemplate = (template: string, month: string) =>
-  template.replaceAll("{対象月}", formatMonthLabel(month));
+export const monthlyLetterVariables = [
+  "対象月",
+  "配信月",
+  "名前",
+  "GitHubユーザー名",
+  "申請状況",
+] as const;
+export type MonthlyLetterVariable = (typeof monthlyLetterVariables)[number];
+
+type MonthlyLetterRecipient = {
+  month: string;
+  workerDisplayName: string;
+  assigneeLogin: string;
+  monthlySubmissionStatus?: MonthlyLetterSubmissionStatus;
+};
+
+export const monthlyLetterVariableValues = (
+  recipient: MonthlyLetterRecipient,
+): Record<MonthlyLetterVariable, string> => ({
+  対象月: formatMonthLabel(recipient.month),
+  配信月: formatMonthLabel(addMonths(recipient.month, 1)),
+  名前:
+    recipient.workerDisplayName
+      .replace(/[\r\n\u0085\u2028\u2029]+/g, " ")
+      .trim() || recipient.assigneeLogin,
+  GitHubユーザー名: recipient.assigneeLogin,
+  申請状況:
+    monthlyLetterSubmissionStatuses.find(
+      ({ value }) =>
+        value === (recipient.monthlySubmissionStatus ?? "not_required"),
+    )?.label ?? "",
+});
+
+export const renderMonthlyLetterTemplate = (
+  template: string,
+  values: Record<MonthlyLetterVariable, string>,
+) =>
+  template.replace(/\{([^{}]+)\}/g, (token, key: string) =>
+    Object.hasOwn(values, key) ? values[key as MonthlyLetterVariable] : token,
+  );

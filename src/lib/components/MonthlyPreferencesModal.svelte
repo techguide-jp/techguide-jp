@@ -96,7 +96,7 @@
     if (event.key !== "Tab" || !dialog) return;
     const controls = [
       ...dialog.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), textarea:not(:disabled), input:not(:disabled):not([type="hidden"]), summary',
+        'a[href], button:not(:disabled), select:not(:disabled), textarea:not(:disabled), input:not(:disabled):not([type="hidden"]), summary',
       ),
     ].filter((element) => element.checkVisibility());
     const first = controls[0];
@@ -127,6 +127,7 @@
       {#key JSON.stringify(input)}
         <WorkerPreferencesFields
           initial={input}
+          partnerQuestion={preferences.partnerQuestion}
           questions={preferences.questions}
         />
       {/key}

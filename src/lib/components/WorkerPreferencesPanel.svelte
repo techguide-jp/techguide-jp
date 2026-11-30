@@ -2,11 +2,12 @@
   import { enhance } from "$app/forms";
   import type { SubmitFunction } from "@sveltejs/kit";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
+  import InlineMarkdown from "$lib/components/InlineMarkdown.svelte";
   import WorkerPreferencesFields from "$lib/components/WorkerPreferencesFields.svelte";
   import { formatDateTime } from "$lib/format";
   import { formatMonthLabel } from "$lib/month";
+  import { markdownInline } from "$lib/markdownInline";
   import {
-    partnerInterestQuestion,
     partnerInterestOptions,
     workerPreferencesAnchor,
     type WorkerPreferencesInput,
@@ -84,6 +85,7 @@
       >
         {#key JSON.stringify(input)}<WorkerPreferencesFields
             initial={input}
+            partnerQuestion={saved.partnerQuestion}
             questions={saved.questions}
           />{/key}
         <ActionSubmit
@@ -100,12 +102,21 @@
       <dl>
         {#each saved.questions as question, index (question)}
           {@const answer = saved.answers[index]}
-          <dt>{question.label}</dt>
+          <dt>
+            <InlineMarkdown parts={markdownInline(question.label)} />
+            {#if question.hint}
+              <p class="form-hint">
+                <InlineMarkdown parts={markdownInline(question.hint)} />
+              </p>
+            {/if}
+          </dt>
           <dd>
             {(Array.isArray(answer) ? answer.join("\n") : answer) || "記載なし"}
           </dd>
         {/each}
-        <dt>{partnerInterestQuestion}</dt>
+        <dt>
+          <InlineMarkdown parts={markdownInline(saved.partnerQuestion.label)} />
+        </dt>
         <dd>
           {partnerInterestOptions.find(
             (option) => option.value === saved.partnerInterest,
@@ -134,6 +145,9 @@
   }
   .survey-months [aria-current] {
     font-weight: 700;
+  }
+  dt .form-hint {
+    margin: 0.25rem 0 0;
   }
   dd {
     white-space: pre-wrap;

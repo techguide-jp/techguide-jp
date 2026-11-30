@@ -26,6 +26,10 @@ const prepare = async (page: Page) => {
     await sql`INSERT INTO worker_profiles (login, display_name, availability_note, self_assignment_note, partner_interest, partner_conditions) VALUES ('tashua314', '作業者', '平日夜に週5時間', '設計から取り組みたい', 'conditional', 'リモート中心') ON CONFLICT (login) DO UPDATE SET availability_note = excluded.availability_note, self_assignment_note = excluded.self_assignment_note, partner_interest = excluded.partner_interest, partner_conditions = excluded.partner_conditions`;
     const responses = defaultWorkerSurveyQuestions.map((question, index) => ({
       ...question,
+      hint:
+        index === 0
+          ? "[回答の手引き](https://example.com/survey)"
+          : question.hint,
       answer: ["相手の話を聴く", "地域イベントを手伝ったこと", "写真"][index],
     }));
     await sql`INSERT INTO monthly_worker_survey_responses (worker_login, send_month, responses, survey_version) VALUES ('tashua314', ${currentJstMonth()}, ${sql.json(responses)}, 0)`;
@@ -81,6 +85,10 @@ export const registerMonthlyPreferencesTests = (): void => {
         dialog.getByLabel(defaultWorkerSurveyQuestions[2].label),
       ).toHaveValue("写真");
       await expect(dialog.getByRole("heading")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(
+        dialog.getByRole("link", { name: "回答の手引き" }),
+      ).toBeFocused();
       for (let i = 0; i < 12; i++) {
         await page.keyboard.press("Tab");
         expect(

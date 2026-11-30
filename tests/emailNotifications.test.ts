@@ -31,24 +31,28 @@ describe("email notification templates", () => {
           month: "2026-08",
           operationId,
           assigneeLogin: "worker",
-          workerDisplayName: "作業者",
+          workerDisplayName: "<作業者>\nテスト",
           occurredAt: new Date("2026-09-01T00:00:00Z"),
           taxExcludedYen: 0,
           taxIncludedYen: 0,
           monthlySubmissionStatus: status,
-          monthlyLetterBody: status === "required" ? "本文 <b>\n2行目" : " ",
+          monthlyLetterBody:
+            status === "required"
+              ? "本文 <b>\n2行目 {配信月} {名前}さん {申請状況} {未定義}"
+              : " ",
           monthlyLetterTemplates: {
-            requiredSubject: "{対象月}の精算申請のご案内",
-            standardSubject: "{対象月}のお手紙",
-            defaultBody: "{対象月}もありがとうございました。",
+            requiredSubject: "{名前}さんへ {対象月}の精算申請のご案内",
+            standardSubject: "{対象月}のお手紙 @{GitHubユーザー名}",
+            defaultBody:
+              "{対象月}もありがとうございました。 @{GitHubユーザー名}",
           },
         },
         "https://example.com/",
       );
       expect(message.subject).toBe(
         status === "required"
-          ? "2026年8月の精算申請のご案内"
-          : "2026年8月のお手紙",
+          ? "<作業者> テストさんへ 2026年8月の精算申請のご案内"
+          : "2026年8月のお手紙 @worker",
       );
       for (const body of [message.text, message.html]) {
         expect(body).toContain(guidance);
@@ -59,12 +63,17 @@ describe("email notification templates", () => {
             "https://example.com/settlements/2026-08/worker",
           );
         } else {
-          expect(body).toContain("2026年8月もありがとうございました。");
+          expect(body).toContain("2026年8月もありがとうございました。 @worker");
           expect(body).not.toContain("月次精算を確認・申請する");
         }
       }
       if (status === "required") {
-        expect(message.html).toContain("本文 &lt;b&gt;<br>2行目");
+        expect(message.text).toContain(
+          "2行目 2026年9月 <作業者> テストさん 未申請（精算対象あり） {未定義}",
+        );
+        expect(message.html).toContain(
+          "本文 &lt;b&gt;<br>2行目 2026年9月 &lt;作業者&gt; テストさん",
+        );
       }
     },
   );

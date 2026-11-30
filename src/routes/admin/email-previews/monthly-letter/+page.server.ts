@@ -14,6 +14,7 @@ import {
 } from "$lib/server/notifications/monthlyLetterRepository";
 import type { Actions, PageServerLoad } from "./$types";
 import {
+  defaultWorkerPartnerQuestion,
   isSurveyQuestionFormat,
   readSurveyOptions,
   surveyHintMaxLength,
@@ -59,9 +60,16 @@ export const actions = {
     const hints = form.getAll("questionHint").map(String);
     const formats = form.getAll("questionFormat").map(String);
     const options = form.getAll("questionOptions").map(String);
+    const required = form.getAll("questionRequired").map(String);
+    const partnerRequired = form.get("partnerQuestionRequired");
     const surveyInput = {
       sendMonth,
       version,
+      partnerQuestion: {
+        ...defaultWorkerPartnerQuestion,
+        label: String(form.get("partnerQuestionLabel") ?? "").trim(),
+        required: partnerRequired === "true",
+      },
       questions: labels.map((label, index) => {
         const format = formats[index];
         return {
@@ -69,6 +77,7 @@ export const actions = {
           hint: (hints[index] ?? "").trim(),
           format: isSurveyQuestionFormat(format) ? format : ("text" as const),
           optionsText: options[index] ?? "",
+          required: required[index] === "true",
         };
       }),
     };
@@ -108,11 +117,36 @@ export const actions = {
         surveyMessage: "設問ごとに回答形式を選んでください。",
       });
     }
+    if (
+      required.length !== labels.length ||
+      !required.every((value) => value === "true" || value === "false") ||
+      (partnerRequired !== "true" && partnerRequired !== "false")
+    ) {
+      return fail(400, {
+        surveyInput,
+        surveyMessage: "各設問の必須・任意を選んでください。",
+      });
+    }
+    if (
+      !surveyInput.partnerQuestion.label ||
+      surveyInput.partnerQuestion.label.length > surveyQuestionMaxLength
+    ) {
+      return fail(400, {
+        surveyInput,
+        surveyMessage: `提携案件への参画希望の質問文は${surveyQuestionMaxLength}文字以内で入力してください。`,
+      });
+    }
     const questions = surveyInput.questions.map<WorkerSurveyQuestion>(
-      ({ label, hint, format, optionsText }) =>
+      ({ label, hint, format, optionsText, required }) =>
         format === "text"
-          ? { label, hint }
-          : { label, hint, format, options: readSurveyOptions(optionsText) },
+          ? { label, hint, required }
+          : {
+              label,
+              hint,
+              required,
+              format,
+              options: readSurveyOptions(optionsText),
+            },
     );
     const invalidOptionsIndex = questions.findIndex(
       ({ options }) =>
@@ -132,7 +166,7 @@ export const actions = {
       const saved = await saveMonthlyWorkerSurvey({
         sendMonth,
         version,
-        questions,
+        questions: [...questions, surveyInput.partnerQuestion],
         updatedBy: admin.login,
       });
       if (!saved)

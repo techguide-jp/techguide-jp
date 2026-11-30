@@ -5,6 +5,7 @@ import type {
 import {
   defaultMonthlyLetterTemplates,
   monthlyLetterAdminHref,
+  monthlyLetterVariableValues,
   renderMonthlyLetterTemplate,
 } from "$lib/monthlyLetter";
 import { addMonths } from "$lib/month";
@@ -123,6 +124,7 @@ const buildEmailContent = (
     const applicationRequired = input.monthlySubmissionStatus === "required";
     const templates =
       input.monthlyLetterTemplates ?? defaultMonthlyLetterTemplates;
+    const variables = monthlyLetterVariableValues(input);
     const settlementMessages = {
       required: `${month}の月次確定申請がまだ提出されていません。内容を確認し、3日を目安に申請してください。3日以降も申請できます。`,
       submitted: `${month}の月次確定申請は提出済みです。`,
@@ -134,12 +136,13 @@ const buildEmailContent = (
         applicationRequired
           ? templates.requiredSubject
           : templates.standardSubject,
-        input.month,
+        variables,
       ),
       greeting: `${input.workerDisplayName}さん`,
-      letter:
-        input.monthlyLetterBody?.trim() ||
-        renderMonthlyLetterTemplate(templates.defaultBody, input.month),
+      letter: renderMonthlyLetterTemplate(
+        input.monthlyLetterBody?.trim() || templates.defaultBody,
+        variables,
+      ),
       introduction:
         settlementMessages[input.monthlySubmissionStatus ?? "not_required"],
       actionLabel: "今月のアンケートに回答する",

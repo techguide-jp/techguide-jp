@@ -109,6 +109,9 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
   const previous = addMonths(month, -1);
   const next = addMonths(month, 1);
   const question = "最近、大切にしている習慣はありますか？";
+  const questionLink = "https://example.com/guide_(2026)";
+  const hintLink = "https://example.com/examples";
+  const partnerQuestion = "提携案件の案内を受け取りたいですか？";
   await page.goto("/__e2e/login");
   await page.goto(letterPath);
   await page.waitForLoadState("networkidle");
@@ -120,20 +123,50 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
   await survey.getByText("設問を編集", { exact: true }).click();
   await survey.getByRole("button", { name: "設問を追加" }).click();
   const fourth = survey.getByRole("group", { name: "設問 4", exact: true });
-  await fourth.getByLabel("質問文").fill(question);
+  await fourth
+    .getByLabel("質問文")
+    .fill(`${question} [参考ページ](${questionLink})`);
   await fourth
     .getByLabel("補足（任意）")
-    .fill("差し支えない範囲で教えてください。");
+    .fill(`差し支えない範囲で教えてください。 [回答例](${hintLink})`);
+  await fourth.getByLabel("必須・任意").selectOption("true");
   await survey.getByRole("button", { name: "設問 1 を外す" }).click();
+  const partnerEditor = survey.getByRole("group", {
+    name: "提携案件への参画希望",
+  });
+  await expect(partnerEditor.getByLabel("質問文")).toHaveValue(
+    partnerInterestQuestion,
+  );
+  await partnerEditor.getByLabel("質問文").fill(partnerQuestion);
+  await partnerEditor.getByLabel("必須・任意").selectOption("false");
   await survey.getByRole("button", { name: "設問を保存" }).click();
   await expect(survey.getByRole("status")).toHaveText(
     "翌月配信分の設問を保存しました。",
   );
   await page.reload();
   await expect(survey.getByText(question, { exact: false })).toBeVisible();
+  await expect(survey.getByText("自由記述・必須")).toBeVisible();
+  await expect(
+    survey.getByText(partnerQuestion, { exact: false }),
+  ).toBeVisible();
+  await expect(survey.getByText("単一選択・任意")).toBeVisible();
+  await expect(
+    survey.getByRole("link", { name: "参考ページ" }),
+  ).toHaveAttribute("href", questionLink);
+  await expect(survey.getByRole("link", { name: "回答例" })).toHaveAttribute(
+    "href",
+    hintLink,
+  );
   await expect(
     survey.getByText(defaultWorkerSurveyQuestions[0].label, { exact: false }),
   ).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await survey.getByText("設問を編集", { exact: true }).click();
+  await expect(partnerEditor.getByLabel("質問文")).toHaveValue(partnerQuestion);
+  await expect(partnerEditor.getByLabel("必須・任意")).toHaveValue("false");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
 
   await stale.getByText("設問を編集", { exact: true }).click();
   await stale.getByRole("button", { name: "設問を保存" }).click();
@@ -156,6 +189,8 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
   const sql = postgres(process.env.DATABASE_URL);
   try {
     await sql`INSERT INTO monthly_worker_surveys (send_month, questions, updated_by) VALUES (${previous}, ${sql.json([{ label: "前月だけの設問", hint: "" }])}, 'tashua314')`;
+    await sql`INSERT INTO monthly_worker_surveys (send_month, questions, updated_by)
+      SELECT ${month}, questions, updated_by FROM monthly_worker_surveys WHERE send_month = ${next}`;
   } finally {
     await sql.end();
   }
@@ -176,8 +211,32 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
 
   const history = page.getByRole("navigation", { name: "アンケートの配信月" });
   await history.getByRole("link", { name: formatMonthLabel(month) }).click();
-  const currentAnswer = page.getByLabel(defaultWorkerSurveyQuestions[0].label);
+  const currentAnswer = page.getByRole("textbox", {
+    name: `${question} 参考ページ 必須`,
+  });
+  const partnerAnswer = page.getByRole("group", {
+    name: `${partnerQuestion} 任意`,
+  });
+  const reference = page.getByRole("link", { name: "参考ページ", exact: true });
+  await expect(reference).toHaveAttribute("href", questionLink);
+  expect(
+    await reference.evaluate((element) => element.closest("label") === null),
+  ).toBe(true);
+  await expect(
+    page.getByRole("link", { name: "回答例", exact: true }),
+  ).toHaveAttribute("href", hintLink);
   await expect(currentAnswer).toHaveValue("");
+  await expect(currentAnswer).toHaveAttribute("required");
+  const noPartnerAnswer = partnerAnswer.getByRole("radio", { name: "未回答" });
+  await partnerAnswer
+    .getByRole("radio", { name: "希望する", exact: true })
+    .check();
+  await noPartnerAnswer.check();
+  await currentAnswer.fill("   ");
+  await page.getByRole("button", { name: "希望を保存" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    `「${question} 参考ページ」は必須です。`,
+  );
   await currentAnswer.fill("当月の回答");
   await page.getByRole("button", { name: "希望を保存" }).click();
   await expect(page.getByRole("status")).toContainText(
@@ -185,8 +244,14 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
   );
   await history.getByRole("link", { name: formatMonthLabel(previous) }).click();
   await expect(page.getByLabel("前月だけの設問")).toHaveValue("前月だけの回答");
+  await expect(
+    page
+      .getByRole("group", { name: `${partnerInterestQuestion} 必須` })
+      .getByRole("radio", { name: "現時点では希望しない" }),
+  ).toBeChecked();
   await history.getByRole("link", { name: formatMonthLabel(month) }).click();
   await expect(currentAnswer).toHaveValue("当月の回答");
+  await expect(noPartnerAnswer).toBeChecked();
 });
 
 test("設問ごとに回答形式を設定し、単一選択と複数選択を保存・解除できる", async ({
@@ -294,7 +359,7 @@ test("設問ごとに回答形式を設定し、単一選択と複数選択を�
   await expect(walking).not.toBeChecked();
 });
 
-test("共通の件名とデフォルト文を設定するとプレビューと再表示に反映される", async ({
+test("月次メールの変数を選んで挿入し、プレビューと保存後の再表示を確認できる", async ({
   page,
   context,
   baseURL,
@@ -306,9 +371,11 @@ test("共通の件名とデフォルト文を設定するとプレビューと�
     'iframe[title="月次メールの本文プレビュー"]',
   );
   const status = page.getByLabel("申請状況", { exact: true });
-  const requiredSubject = page.getByLabel("件名（未申請者向け）");
+  const requiredLabel = "件名（未申請者向け）";
+  const requiredSubject = page.getByLabel(requiredLabel, { exact: true });
   const standardSubject = page.getByLabel(
     "件名（提出済み・承認済み・精算対象なし）",
+    { exact: true },
   );
   const defaultBody = page.getByLabel("デフォルト文", { exact: true });
   const letter = page.getByLabel("本文", { exact: true });
@@ -319,11 +386,27 @@ test("共通の件名とデフォルト文を設定するとプレビューと�
   await other.goto(letterPath);
   await other.waitForLoadState("networkidle");
 
-  await requiredSubject.fill("{対象月}の月次申請をお願いします");
+  const insertVariable = async (label: string, variable: string) => {
+    await page
+      .getByRole("combobox", { name: `${label}に挿入する変数` })
+      .selectOption(variable);
+    await page.getByRole("button", { name: `${label}に変数を挿入` }).click();
+  };
+  await requiredSubject.fill("あ".repeat(200));
+  await insertVariable(requiredLabel, "名前");
+  await expect(page.getByRole("status")).toHaveText(
+    "変数を含めて200文字以内に収めてください。",
+  );
+  await requiredSubject.fill("さんへ {対象月}の月次申請をお願いします");
+  await requiredSubject.evaluate((field: HTMLInputElement) =>
+    field.setSelectionRange(0, 0),
+  );
+  await insertVariable(requiredLabel, "名前");
+  await expect(requiredSubject).toBeFocused();
   await standardSubject.fill("{対象月}のお知らせ");
   await defaultBody.fill("{対象月}のご協力に感謝します。");
   await expect(
-    page.getByText(`${month}の月次申請をお願いします`),
+    page.getByText(`サンプル作業者さんへ ${month}の月次申請をお願いします`),
   ).toBeVisible();
   await expect(
     preview.getByText(`${month}のご協力に感謝します。`),
@@ -331,13 +414,19 @@ test("共通の件名とデフォルト文を設定するとプレビューと�
   await status.selectOption("submitted");
   await expect(page.getByText(`${month}のお知らせ`)).toBeVisible();
 
-  await letter.fill("翌月分だけの下書き");
+  await letter.fill("宛名さんへ 翌月分だけの下書き");
+  await letter.evaluate((field: HTMLTextAreaElement) =>
+    field.setSelectionRange(0, 2),
+  );
+  await insertVariable("本文", "名前");
   await save.click();
   await expect(page.getByRole("status")).toHaveText(
     "月次メールの共通設定を保存しました。",
   );
-  await expect(letter).toHaveValue("翌月分だけの下書き");
-  await expect(preview.getByText("翌月分だけの下書き")).toBeVisible();
+  await expect(letter).toHaveValue("{名前}さんへ 翌月分だけの下書き");
+  await expect(
+    preview.getByText("サンプル作業者さんへ 翌月分だけの下書き"),
+  ).toBeVisible();
   await expect(preview.getByText(`${month}のご協力に感謝します。`)).toHaveCount(
     0,
   );
@@ -355,7 +444,9 @@ test("共通の件名とデフォルト文を設定するとプレビューと�
   await other.close();
 
   await page.reload();
-  await expect(requiredSubject).toHaveValue("{対象月}の月次申請をお願いします");
+  await expect(requiredSubject).toHaveValue(
+    "{名前}さんへ {対象月}の月次申請をお願いします",
+  );
   await expect(standardSubject).toHaveValue("{対象月}のお知らせ");
   await expect(defaultBody).toHaveValue("{対象月}のご協力に感謝します。");
   await expect(letter).toHaveValue("");

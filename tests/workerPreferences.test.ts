@@ -10,6 +10,7 @@ import {
   saveWorkerPreferences,
 } from "$lib/server/workers/workerPreferencesRepository";
 import {
+  defaultWorkerPartnerQuestion,
   defaultWorkerSurveyQuestions,
   readPreferencesInput,
   surveyMultipleAnswerField,
@@ -45,6 +46,7 @@ describe("月次アンケート", () => {
       month,
       surveyVersion: 0,
       questions: defaultWorkerSurveyQuestions,
+      partnerQuestion: defaultWorkerPartnerQuestion,
       answers: ["", "", ""],
       partnerInterest: "",
       version: 0,
@@ -89,6 +91,8 @@ describe("月次アンケート", () => {
       ],
       surveyVersion: 1,
       answers: ["前月の回答", ["読書", "散歩"]],
+      partnerQuestion: defaultWorkerPartnerQuestion,
+      partnerInterest: "conditional",
     });
   });
 
@@ -136,10 +140,13 @@ describe("月次アンケート", () => {
     expect(saveWorkerPreferences).toHaveBeenCalledWith(
       "worker",
       { ...entry, partnerInterest: "not_interested" },
-      defaultWorkerSurveyQuestions.map((question, index) => ({
-        ...question,
-        answer: answers[index],
-      })),
+      [
+        ...defaultWorkerSurveyQuestions.map((question, index) => ({
+          ...question,
+          answer: answers[index],
+        })),
+        { ...defaultWorkerPartnerQuestion, answer: "not_interested" },
+      ],
     );
   });
 
@@ -234,7 +241,84 @@ describe("月次アンケート", () => {
     expect(vi.mocked(saveWorkerPreferences).mock.calls[0][2]).toEqual([
       { ...questions[0], answer: "朝" },
       { ...questions[1], answer: ["読書", "散歩"] },
+      { ...defaultWorkerPartnerQuestion, answer: "conditional" },
     ]);
+  });
+
+  it("各形式の必須回答を検証し、任意の参画希望を未回答のまま保存する", async () => {
+    const partnerQuestion = {
+      ...defaultWorkerPartnerQuestion,
+      label: "提携企業からの案件紹介に関心はありますか？",
+      required: false,
+    };
+    vi.mocked(getMonthlyWorkerSurvey).mockResolvedValue({
+      sendMonth: month,
+      version: 1,
+      updatedBy: "admin",
+      updatedAt: new Date(),
+      questions: [
+        { label: "大切にしていること", hint: "", required: true },
+        {
+          label: "時間帯",
+          hint: "",
+          format: "single",
+          options: ["朝", "夜"],
+          required: true,
+        },
+        {
+          label: "趣味",
+          hint: "",
+          format: "multiple",
+          options: ["読書", "散歩"],
+          required: true,
+        },
+        partnerQuestion,
+      ],
+    });
+    const entry = {
+      ...input,
+      surveyVersion: 1,
+      partnerInterest: "" as const,
+      answers: ["約束を守る", "朝", ["読書"]],
+    };
+    const labels = ["大切にしていること", "時間帯", "趣味"];
+    for (const [index, empty] of [" \u3000 ", "", []].entries()) {
+      const answers = [...entry.answers];
+      answers[index] = empty;
+      expect(
+        await updateOwnPreferences("worker", "worker", { ...entry, answers }),
+      ).toEqual({
+        ok: false,
+        message: `「${labels[index]}」は必須です。回答してください。`,
+      });
+    }
+    expect(saveWorkerPreferences).not.toHaveBeenCalled();
+    expect(await updateOwnPreferences("worker", "worker", entry)).toEqual({
+      ok: true,
+    });
+    const responses = vi.mocked(saveWorkerPreferences).mock.calls[0][2];
+    expect(responses.at(-1)).toEqual({ ...partnerQuestion, answer: "" });
+
+    vi.mocked(getWorkerSurveyProfile).mockResolvedValue({
+      partnerInterest: "interested",
+      version: 2,
+      response: {
+        workerLogin: "worker",
+        sendMonth: month,
+        responses,
+        surveyVersion: 1,
+        updatedAt: new Date(),
+      },
+    });
+    vi.mocked(getMonthlyWorkerSurvey).mockResolvedValue(null);
+    expect(
+      await loadPreferencesForViewer("worker", viewer, month),
+    ).toMatchObject({
+      questions: [{ required: true }, { required: true }, { required: true }],
+      answers: entry.answers,
+      partnerQuestion,
+      partnerInterest: "",
+    });
   });
 
   it("上限超過・設問の版違い・同時更新を成功扱いにしない", async () => {

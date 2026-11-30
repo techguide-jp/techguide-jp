@@ -1,17 +1,21 @@
 <script lang="ts">
+  import InlineMarkdown from "$lib/components/InlineMarkdown.svelte";
+  import { markdownInline } from "$lib/markdownInline";
   import {
-    partnerInterestQuestion,
     preferenceAnswerMaxLength,
     partnerInterestOptions,
     surveyMultipleAnswerField,
+    type WorkerPartnerQuestion,
     type WorkerPreferencesInput,
     type WorkerSurveyQuestion,
   } from "$lib/workerPreferences";
   let {
     initial,
+    partnerQuestion,
     questions,
   }: {
     initial: WorkerPreferencesInput;
+    partnerQuestion: WorkerPartnerQuestion;
     questions: readonly WorkerSurveyQuestion[];
   } = $props();
   const id = $props.id();
@@ -29,6 +33,11 @@
       Array.isArray(answer) ? [...answer] : [],
     ),
   );
+  const partnerOptions = $derived(
+    partnerQuestion.required
+      ? partnerInterestOptions
+      : [...partnerInterestOptions, { value: "" as const, label: "未回答" }],
+  );
 </script>
 
 <input type="hidden" name="preferencesVersion" value={initial.version} />
@@ -36,14 +45,27 @@
 <input type="hidden" name="surveyVersion" value={initial.surveyVersion} />
 {#each questions as question, index (question)}
   {@const fieldId = `${id}-${index}`}
-  {@const hintId = question.hint ? `${fieldId}-hint` : undefined}
+  {@const needsChoice = question.required && question.format === "multiple"}
+  {@const hintId = question.hint || needsChoice ? `${fieldId}-hint` : undefined}
+  {@const labelParts = markdownInline(question.label)}
+  {@const labelId = labelParts.some(({ kind }) => kind === "link")
+    ? `${fieldId}-label`
+    : undefined}
   {#snippet label()}
-    {question.label}
-    <small class="form-optional">任意</small>
+    <InlineMarkdown parts={labelParts} />
+    <small class={question.required ? "form-required" : "form-optional"}
+      >{question.required ? "必須" : "任意"}</small
+    >
   {/snippet}
   {#snippet hint()}
-    {#if question.hint}
-      <p class="form-hint" id={hintId}>{question.hint}</p>
+    {#if hintId}
+      <p class="form-hint" id={hintId}>
+        {#if needsChoice}1つ以上選択してください。
+        {/if}
+        {#if question.hint}
+          <InlineMarkdown parts={markdownInline(question.hint)} />
+        {/if}
+      </p>
     {/if}
   {/snippet}
   {#if question.format === "multiple"}
@@ -72,18 +94,29 @@
     </fieldset>
   {:else}
     <div class="answer-field">
-      <label class="form-field-label question-label" for={fieldId}>
-        {@render label()}
-      </label>
+      {#if labelId}
+        <!-- リンクの操作と回答欄へのフォーカスを別々に扱えるようにする。 -->
+        <div class="form-field-label question-label" id={labelId}>
+          {@render label()}
+        </div>
+      {:else}
+        <label class="form-field-label question-label" for={fieldId}>
+          {@render label()}
+        </label>
+      {/if}
       {@render hint()}
       {#if question.format === "single"}
         <select
           id={fieldId}
           name="answer"
+          aria-labelledby={labelId}
           aria-describedby={hintId}
+          required={question.required}
           bind:value={answers[index]}
         >
-          <option value="">未回答</option>
+          <option value=""
+            >{question.required ? "選択してください" : "未回答"}</option
+          >
           {#each question.options as option (option)}
             <option value={option}>{option}</option>
           {/each}
@@ -94,34 +127,41 @@
           name="answer"
           rows="3"
           maxlength={preferenceAnswerMaxLength}
+          aria-labelledby={labelId}
           aria-describedby={hintId}
+          required={question.required}
           bind:value={answers[index]}></textarea>
       {/if}
     </div>
   {/if}
 {/each}
-<fieldset class="answer-field answer-choices">
-  <legend
-    ><span class="form-field-label question-label"
-      >{partnerInterestQuestion}
-      <small class="form-required">必須</small></span
-    ></legend
-  >
+<fieldset
+  class="answer-field answer-choices"
+  aria-describedby={`${id}-partner-hint`}
+>
+  <legend class="form-field-label question-label">
+    <InlineMarkdown parts={markdownInline(partnerQuestion.label)} />
+    <small class={partnerQuestion.required ? "form-required" : "form-optional"}
+      >{partnerQuestion.required ? "必須" : "任意"}</small
+    >
+  </legend>
   <div class="choices">
-    {#each partnerInterestOptions as option (option.value)}
+    {#each partnerOptions as option (option.value)}
       <label class="choice" class:selected={interest === option.value}>
         <input
           type="radio"
           name="partnerInterest"
           value={option.value}
           bind:group={interest}
-          required
+          required={partnerQuestion.required}
         />
         <span>{option.label}</span>
       </label>
     {/each}
   </div>
-  <p class="form-hint">回答は案件紹介や参画を確約するものではありません。</p>
+  <p class="form-hint" id={`${id}-partner-hint`}>
+    回答は案件紹介や参画を確約するものではありません。
+  </p>
 </fieldset>
 
 <style>
