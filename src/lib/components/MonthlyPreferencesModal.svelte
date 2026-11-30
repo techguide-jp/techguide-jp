@@ -113,7 +113,7 @@
 >
   <header>
     <h2 id="monthly-preferences-heading" bind:this={heading} tabindex="-1">
-      今後の希望を確認
+      今月のアンケート
     </h2>
     <p class="ok">月次確定申請は完了しています。</p>
     <p id="monthly-preferences-description" class="muted">
@@ -150,7 +150,7 @@
       <ActionSubmit
         actionName="save-preferences"
         {pendingAction}
-        label="変更を保存"
+        label="回答を保存"
         pendingLabel="保存中..."
       />
     </footer>

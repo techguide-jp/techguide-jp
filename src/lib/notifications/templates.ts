@@ -25,6 +25,13 @@ const escapeHtml = (value: string): string =>
       })[character] ?? character,
   );
 
+const emailActionButton = (url: string, label: string, primary = true) => {
+  const colors = primary
+    ? "background:#0052cc;color:#ffffff;"
+    : "background:#ffffff;color:#0052cc;border:1px solid #0052cc;";
+  return `<a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;border-radius:6px;${colors}font-size:15px;font-weight:700;text-decoration:none;">${escapeHtml(label)}</a>`;
+};
+
 type LetterBlock =
   | { kind: "paragraph"; lines: string[] }
   | { kind: "heading"; level: number; text: string }
@@ -187,7 +194,7 @@ type EmailContent = {
   actionLabel: string;
   actionPath?: string;
   letter?: string;
-  showSettlementLink?: boolean;
+  showSettlementAction?: boolean;
   details: Array<{ label: string; value: string }>;
 };
 
@@ -276,7 +283,7 @@ const buildEmailContent = (
         settlementMessages[input.monthlySubmissionStatus ?? "not_required"],
       actionLabel: "今月のアンケートに回答する",
       actionPath: workerSurveyEntryHref(addMonths(input.month, 1)),
-      showSettlementLink: applicationRequired,
+      showSettlementAction: applicationRequired,
       details: [],
     };
   }
@@ -382,7 +389,7 @@ export const buildSettlementNotification = (
     content.appreciation,
     letter?.text,
     content.introduction,
-    content.showSettlementLink ? `${settlementLabel}\n${detailUrl}` : "",
+    content.showSettlementAction ? `${settlementLabel}\n${detailUrl}` : "",
     textDetails,
     `${content.actionLabel}\n${actionUrl}`,
     noticeText.trim(),
@@ -405,13 +412,18 @@ export const buildSettlementNotification = (
     ? `<p style="margin:0 0 16px;font-size:15px;">${escapeHtml(content.appreciation)}</p>`
     : "";
   const letterHtml = letter?.html ?? "";
-  const settlementHtml = content.showSettlementLink
-    ? `<p style="margin:0 0 16px;"><a href="${escapeHtml(detailUrl)}">${settlementLabel}</a></p>`
+  const settlementHtml = content.showSettlementAction
+    ? `<p style="margin:0 0 12px;">${emailActionButton(detailUrl, settlementLabel)}</p>`
     : "";
+  const actionHtml = emailActionButton(
+    actionUrl,
+    content.actionLabel,
+    !content.showSettlementAction,
+  );
   const detailsHtml = htmlDetails
     ? `<table role="presentation" style="width:100%;margin:0 0 24px;border-collapse:collapse;background:#f8fafc;border:1px solid #e8edf2;">${htmlDetails}</table>`
     : "";
-  const html = `<div style="margin:0 auto;max-width:640px;padding:32px 24px;color:#172b4d;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.7;"><p style="margin:0 0 20px;font-size:15px;">${escapeHtml(content.greeting)}</p><h1 style="margin:0 0 16px;font-size:22px;line-height:1.4;">${escapeHtml(content.subject)}</h1>${appreciationHtml}${letterHtml}<p style="margin:0 0 24px;font-size:15px;">${escapeHtml(content.introduction)}</p>${settlementHtml}${detailsHtml}<p style="margin:0;"><a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#0052cc;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;">${escapeHtml(content.actionLabel)}</a></p>${noticeHtml}<hr style="margin:28px 0 20px;border:0;border-top:1px solid #e8edf2;"><p style="margin:0 0 8px;color:#52606d;font-size:13px;">${escapeHtml(replyText)}</p><p style="margin:0;color:#7a869a;font-size:12px;">※このメールはTechGuideの稼働精算システムから自動送信されています。</p></div>`;
+  const html = `<div style="margin:0 auto;max-width:640px;padding:32px 24px;color:#172b4d;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.7;"><p style="margin:0 0 20px;font-size:15px;">${escapeHtml(content.greeting)}</p><h1 style="margin:0 0 16px;font-size:22px;line-height:1.4;">${escapeHtml(content.subject)}</h1>${appreciationHtml}${letterHtml}<p style="margin:0 0 24px;font-size:15px;">${escapeHtml(content.introduction)}</p>${settlementHtml}${detailsHtml}<p style="margin:0;">${actionHtml}</p>${noticeHtml}<hr style="margin:28px 0 20px;border:0;border-top:1px solid #e8edf2;"><p style="margin:0 0 8px;color:#52606d;font-size:13px;">${escapeHtml(replyText)}</p><p style="margin:0;color:#7a869a;font-size:12px;">※このメールはTechGuideの稼働精算システムから自動送信されています。</p></div>`;
 
   return {
     subject: content.subject,

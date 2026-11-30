@@ -18,6 +18,7 @@
     formatYen,
   } from "$lib/format";
   import { workerPayoutAccountHref } from "$lib/workerProfileRoute";
+  import { workerSurveyEntryHref } from "$lib/workerPreferences";
   import {
     settlementAmountLabel,
     settlementSourceLabel,
@@ -27,6 +28,7 @@
   let { data, form }: PageProps = $props();
   let pendingAction = $state<string | null>(null);
   let dismissedPreferencesResult = $state.raw<ActionData | null>(null);
+  let surveyLink = $state<HTMLElement>();
 
   const snapshotTaxExcludedYen = (snapshot: unknown): number | null => {
     if (!snapshot || typeof snapshot !== "object") return null;
@@ -100,11 +102,19 @@
       ? formResult.message
       : undefined,
   );
-  // 希望の確認は申請成功後だけ開き、通常閲覧や申請失敗時には表示しない。
+  const unansweredSurvey = $derived(
+    canSubmitWork &&
+      (submission || data.snapshot) &&
+      data.preferences?.updatedAt === null
+      ? data.preferences
+      : null,
+  );
+  // 自動表示は申請直後の未回答者に絞り、回答保存に失敗したときは入力を保持する。
   const showPreferencesPrompt = $derived(
     canSubmitWork &&
       formResult !== dismissedPreferencesResult &&
-      ((formResult &&
+      ((unansweredSurvey &&
+        formResult &&
         "showPreferencesPrompt" in formResult &&
         formResult.showPreferencesPrompt) ||
         (formResult?.scope === "preferences" &&
@@ -149,6 +159,17 @@
       submission,
     })}
   />
+{/if}
+
+{#if unansweredSurvey}
+  <section class="panel" aria-labelledby="monthly-survey-next-step">
+    <h2 id="monthly-survey-next-step">今月のアンケートが未回答です</h2>
+    <a
+      class="button primary"
+      href={workerSurveyEntryHref(unansweredSurvey.month)}
+      bind:this={surveyLink}>今月のアンケートに回答する</a
+    >
+  </section>
 {/if}
 
 {#if !data.payoutAccountStatus.registered}
@@ -235,6 +256,7 @@
     result={form}
     close={() => {
       dismissedPreferencesResult = form ?? null;
+      surveyLink?.focus();
     }}
   />
 {/if}

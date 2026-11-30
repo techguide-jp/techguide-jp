@@ -68,6 +68,12 @@ describe("email notification templates", () => {
         }
       }
       if (status === "required") {
+        expect(message.html).toMatch(
+          /<a href="https:\/\/example\.com\/settlements\/2026-08\/worker" style="[^"]*display:inline-block;[^"]*background:#0052cc;[^"]*">月次精算を確認・申請する<\/a>/,
+        );
+        expect(message.html).toMatch(
+          /<a href="https:\/\/example\.com\/work\/preferences\/2026-09" style="[^"]*border:1px solid #0052cc;[^"]*">今月のアンケートに回答する<\/a>/,
+        );
         expect(message.text).toContain(
           "2行目 2026年9月 <作業者> テストさん 未申請（精算対象あり） {未定義}",
         );

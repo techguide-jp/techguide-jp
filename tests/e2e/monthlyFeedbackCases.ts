@@ -140,7 +140,7 @@ export const registerMonthlyFeedbackTests = (): void => {
         page.getByText(`${month} の稼働を確定して申請しました。`),
       ).toBeVisible();
       await expect(
-        page.getByRole("dialog", { name: "今後の希望を確認" }),
+        page.getByRole("dialog", { name: "今月のアンケート" }),
       ).toBeVisible();
       await page
         .getByRole("button", { name: "変更なしで閉じる", exact: true })
