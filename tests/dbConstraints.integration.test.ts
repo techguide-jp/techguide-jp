@@ -19,6 +19,8 @@ import {
   monthlyPayments,
   monthlySettlementSnapshots,
   monthlyWorkSubmissions,
+  monthlyWorkerSurveys,
+  monthlyWorkerSurveyResponses,
   paymentNotices,
   supplementalPayments,
   workLogChangeRequests,
@@ -132,6 +134,8 @@ beforeEach(async () => {
   await db.delete(githubProjectStatusSyncs);
   await db.delete(authSessions);
   await db.delete(workerPayoutAccounts);
+  await db.delete(monthlyWorkerSurveys);
+  await db.delete(monthlyWorkerSurveyResponses);
   await db.delete(workerProfiles);
 });
 

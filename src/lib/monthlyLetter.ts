@@ -18,7 +18,7 @@ export const defaultMonthlyLetterTemplates = {
   requiredSubject: "【TechGuide】{対象月}分のお手紙と月次確定申請のご案内",
   standardSubject: "【TechGuide】{対象月}分のお手紙とアンケート",
   defaultBody:
-    "{対象月}も、TechGuideの業務にお力添えいただき、ありがとうございました。今後の稼働や取り組みたい仕事について、現在のご希望をお聞かせいただけると幸いです。",
+    "{対象月}も、TechGuideの業務にお力添えいただき、ありがとうございました。今月のアンケートで、あなたのことをお聞かせいただけると幸いです。",
 };
 
 export type MonthlyLetterTemplates = typeof defaultMonthlyLetterTemplates;

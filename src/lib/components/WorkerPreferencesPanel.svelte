@@ -4,8 +4,9 @@
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import WorkerPreferencesFields from "$lib/components/WorkerPreferencesFields.svelte";
   import { formatDateTime } from "$lib/format";
+  import { formatMonthLabel } from "$lib/month";
   import {
-    preferenceQuestions,
+    partnerInterestQuestion,
     partnerInterestOptions,
     workerPreferencesAnchor,
     type WorkerPreferencesInput,
@@ -13,10 +14,12 @@
   } from "$lib/workerPreferences";
   let {
     preferences,
+    surveyMonths,
     canEdit,
     result,
   }: {
     preferences: WorkerPreferencesView | null;
+    surveyMonths: string[];
     canEdit: boolean;
     result?: {
       scope?: string;
@@ -27,7 +30,12 @@
   let pending = $state<string | null>(null);
   const saved = $derived(preferences);
   const feedback = $derived(result?.scope === "preferences" ? result : null);
-  const input = $derived(feedback?.preferencesInput ?? saved);
+  const input = $derived(
+    feedback?.preferencesInput?.month === saved?.month &&
+      feedback?.preferencesInput?.surveyVersion === saved?.surveyVersion
+      ? (feedback?.preferencesInput ?? saved)
+      : saved,
+  );
   const submit: SubmitFunction = () => {
     pending = "save-preferences";
     return async ({ update }) => {
@@ -47,8 +55,21 @@
   >
     <h2 id={workerPreferencesAnchor}>現在の希望</h2>
     <p class="muted">
-      プロフィールと共通の最新情報です。精算の有無にかかわらず、いつでも希望だけ保存できます。本人と運営が確認できます。
+      {formatMonthLabel(
+        saved.month,
+      )}配信分のアンケートです。回答は本人と運営が確認できます。
     </p>
+    {#if surveyMonths.length > 1}
+      <nav aria-label="アンケートの配信月" class="survey-months">
+        {#each surveyMonths as month (month)}
+          <a
+            href={`?surveyMonth=${month}#${workerPreferencesAnchor}`}
+            aria-current={month === saved.month ? "page" : undefined}
+            >{formatMonthLabel(month)}</a
+          >
+        {/each}
+      </nav>
+    {/if}
     {#if saved.updatedAt}<p class="muted">
         更新 {formatDateTime(saved.updatedAt)}
       </p>{/if}
@@ -56,9 +77,14 @@
         {feedback.message}
       </p>{/if}
     {#if canEdit}
-      <form method="POST" action="?/savePreferences" use:enhance={submit}>
+      <form
+        method="POST"
+        action={`?/savePreferences&surveyMonth=${saved.month}`}
+        use:enhance={submit}
+      >
         {#key JSON.stringify(input)}<WorkerPreferencesFields
             initial={input}
+            questions={saved.questions}
           />{/key}
         <ActionSubmit
           actionName="save-preferences"
@@ -72,20 +98,16 @@
       </form>
     {:else}
       <dl>
-        <dt>{preferenceQuestions.availabilityNote}</dt>
-        <dd>{saved.availabilityNote || "記載なし"}</dd>
-        <dt>{preferenceQuestions.selfAssignmentNote}</dt>
-        <dd>{saved.selfAssignmentNote || "記載なし"}</dd>
-        <dt>{preferenceQuestions.partnerInterest}</dt>
+        {#each saved.questions as question, index (question)}
+          <dt>{question.label}</dt>
+          <dd>{saved.answers[index] || "記載なし"}</dd>
+        {/each}
+        <dt>{partnerInterestQuestion}</dt>
         <dd>
           {partnerInterestOptions.find(
             (option) => option.value === saved.partnerInterest,
           )?.label ?? "回答はまだ登録されていません"}
         </dd>
-        {#if saved.partnerInterest === "interested" || saved.partnerInterest === "conditional"}
-          <dt>{preferenceQuestions.partnerConditions}</dt>
-          <dd>{saved.partnerConditions || "記載なし"}</dd>
-        {/if}
       </dl>
     {/if}
   </section>
@@ -101,6 +123,14 @@
   }
   .preferences-panel {
     min-width: 0;
+  }
+  .survey-months {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .survey-months [aria-current] {
+    font-weight: 700;
   }
   dd {
     white-space: pre-wrap;

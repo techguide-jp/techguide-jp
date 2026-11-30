@@ -277,6 +277,7 @@
 
 <WorkerPreferencesPanel
   preferences={data.preferences}
+  surveyMonths={data.surveyMonths}
   canEdit={canEditSelf}
   result={form}
 />

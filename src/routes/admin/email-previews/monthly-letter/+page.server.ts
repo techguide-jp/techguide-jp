@@ -13,14 +13,24 @@ import {
   saveMonthlyWorkerLetter,
 } from "$lib/server/notifications/monthlyLetterRepository";
 import type { Actions, PageServerLoad } from "./$types";
+import {
+  surveyHintMaxLength,
+  surveyQuestionLimit,
+  surveyQuestionMaxLength,
+} from "$lib/workerPreferences";
+import {
+  getMonthlyWorkerSurvey,
+  saveMonthlyWorkerSurvey,
+} from "$lib/server/workers/workerPreferencesRepository";
 
 export const load: PageServerLoad = async (event) => {
   requireAdmin(event);
   const settlementMonth = currentJstMonth();
   const sendMonth = addMonths(settlementMonth, 1);
-  const [letter, templates] = await Promise.all([
+  const [letter, templates, survey] = await Promise.all([
     getMonthlyWorkerLetter(sendMonth),
     getMonthlyLetterTemplates(),
+    getMonthlyWorkerSurvey(sendMonth),
   ]);
   return {
     sendMonth,
@@ -29,10 +39,70 @@ export const load: PageServerLoad = async (event) => {
     previewHasReplyTo: Boolean(env.emailReplyTo),
     letter,
     templates,
+    survey,
   };
 };
 
 export const actions = {
+  saveSurvey: async (event) => {
+    const admin = requireAdmin(event);
+    const form = await event.request.formData();
+    const sendMonth = String(form.get("surveyMonth") ?? "");
+    const versionField = String(form.get("surveyVersion") ?? "");
+    const version = Number(versionField);
+    const labels = form.getAll("question").map(String);
+    const hints = form.getAll("questionHint").map(String);
+    const questions = labels.map((label, index) => ({
+      label: label.trim(),
+      hint: (hints[index] ?? "").trim(),
+    }));
+    const surveyInput = { sendMonth, version, questions };
+
+    if (sendMonth !== addMonths(currentJstMonth(), 1)) {
+      return fail(409, {
+        surveyInput,
+        surveyMessage:
+          "編集できる配信月が変わりました。画面を再読み込みしてください。",
+      });
+    }
+    if (
+      !/^\d+$/.test(versionField) ||
+      version >= 2147483647 ||
+      labels.length !== hints.length ||
+      labels.length < 1 ||
+      labels.length > surveyQuestionLimit ||
+      questions.some(
+        ({ label, hint }) =>
+          !label ||
+          label.length > surveyQuestionMaxLength ||
+          hint.length > surveyHintMaxLength,
+      )
+    ) {
+      return fail(400, {
+        surveyInput,
+        surveyMessage: `設問は1〜${surveyQuestionLimit}問、各${surveyQuestionMaxLength}文字以内で入力してください。補足は${surveyHintMaxLength}文字以内です。`,
+      });
+    }
+    try {
+      const saved = await saveMonthlyWorkerSurvey({
+        ...surveyInput,
+        updatedBy: admin.login,
+      });
+      if (!saved)
+        return fail(409, {
+          surveyInput,
+          surveyMessage:
+            "別の画面で設問が更新されました。入力を控えて再読み込みしてください。",
+        });
+      return { surveyMessage: "翌月配信分の設問を保存しました。" };
+    } catch {
+      return fail(500, {
+        surveyInput,
+        surveyMessage:
+          "設問を保存できませんでした。時間をおいて再度お試しください。",
+      });
+    }
+  },
   saveTemplates: async (event) => {
     requireAdmin(event);
     const form = await event.request.formData();

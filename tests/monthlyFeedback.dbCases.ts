@@ -9,9 +9,11 @@ import {
   monthlyFeedback,
   monthlySettlementSnapshots,
   monthlyWorkSubmissions,
+  monthlyWorkerSurveyResponses,
   workerProfiles,
 } from "$lib/server/db/schema";
 import { saveWorkerPreferences } from "$lib/server/workers/workerPreferencesRepository";
+import { defaultWorkerSurveyQuestions } from "$lib/workerPreferences";
 import { upsertWorkerSelfProfile } from "$lib/server/workers/workerProfileRepository";
 import {
   getMonthlyFeedback,
@@ -28,12 +30,15 @@ const feedback = {
   version: 0,
 };
 const preferences = {
-  availabilityNote: "週5時間",
-  selfAssignmentNote: "Svelte",
-  partnerInterest: "conditional" as const,
-  partnerConditions: "在宅",
+  month: "2026-09",
+  surveyVersion: 0,
+  partnerInterest: "not_interested" as const,
   version: 0,
 };
+const responses = defaultWorkerSurveyQuestions.map((question, index) => ({
+  ...question,
+  answer: ["約束を守る", "勉強会を開いたこと", "写真"][index],
+}));
 const submission = async (
   settlementRuleVersion: 1 | 2 = 2,
 ): Promise<WorkSubmissionOptions> => ({
@@ -212,16 +217,32 @@ export const registerMonthlyFeedbackDbTests = (): void => {
       displayName: "既存",
       availabilityNote: "古い目安",
       selfAssignmentNote: "既存希望",
+      partnerInterest: "conditional",
+      partnerConditions: "在宅",
     });
     const outcomes = await Promise.all([
-      saveWorkerPreferences("worker", preferences),
-      saveWorkerPreferences("worker", {
-        ...preferences,
-        availabilityNote: "週10時間",
-      }),
+      saveWorkerPreferences("worker", preferences, responses),
+      saveWorkerPreferences("worker", preferences, [
+        {
+          ...responses[0],
+          answer: "じっくり話を聴く",
+        },
+        ...responses.slice(1),
+      ]),
     ]);
     expect(outcomes.filter(Boolean)).toHaveLength(1);
-    const [before] = await db.select().from(workerProfiles);
+    const [before] = await db.select().from(monthlyWorkerSurveyResponses);
+    const otherMonth = "2026-10";
+    const laterResponses = [
+      { label: "翌月の設問", hint: "", answer: "翌月の回答" },
+    ];
+    expect(
+      await saveWorkerPreferences(
+        "worker",
+        { ...preferences, month: otherMonth, surveyVersion: 1, version: 1 },
+        laterResponses,
+      ),
+    ).toBe(true);
     await upsertWorkerSelfProfile({
       login: "worker",
       displayName: "新しい表示名",
@@ -230,9 +251,22 @@ export const registerMonthlyFeedbackDbTests = (): void => {
       specialtyNote: "",
     });
     const [after] = await db.select().from(workerProfiles);
-    expect(after.availabilityNote).toBe(before.availabilityNote);
-    expect(after.preferencesVersion).toBe(1);
-    expect(after.partnerInterest).toBe("conditional");
+    expect(after).toMatchObject({
+      availabilityNote: "古い目安",
+      selfAssignmentNote: "既存希望",
+      partnerInterest: "not_interested",
+      partnerConditions: "在宅",
+      preferencesVersion: 2,
+    });
+    expect(await db.select().from(monthlyWorkerSurveyResponses)).toEqual(
+      expect.arrayContaining([
+        before,
+        expect.objectContaining({
+          sendMonth: otherMonth,
+          responses: laterResponses,
+        }),
+      ]),
+    );
     expect(await db.select().from(monthlyWorkSubmissions)).toHaveLength(0);
     expect(await db.select().from(emailNotificationEvents)).toHaveLength(0);
   });

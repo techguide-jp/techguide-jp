@@ -15,6 +15,10 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { PaymentNoticeDocument } from "$lib/server/notices/noticeTypes";
+import type {
+  WorkerSurveyAnswer,
+  WorkerSurveyQuestion,
+} from "$lib/workerPreferences";
 
 export const changeRequestType = pgEnum("work_log_change_request_type", [
   "add",
@@ -110,7 +114,8 @@ export const workerProfiles = pgTable(
     ),
     check(
       "worker_profiles_partner_conditions_chk",
-      sql`char_length(${table.partnerConditions}) <= 2000 AND (${table.partnerInterest} IN ('interested', 'conditional') OR ${table.partnerConditions} = '')`,
+      // 案件条件は旧設問の回答として、現在の参画希望が変わった後も保全する。
+      sql`char_length(${table.partnerConditions}) <= 2000`,
     ),
     check(
       "worker_profiles_skills_array_chk",
@@ -646,6 +651,55 @@ export const monthlyWorkerLetterSettings = pgTable(
   },
   (table) => [
     check("monthly_worker_letter_settings_singleton_chk", sql`${table.id} = 1`),
+  ],
+);
+
+export const monthlyWorkerSurveys = pgTable(
+  "monthly_worker_surveys",
+  {
+    sendMonth: text("send_month").primaryKey(),
+    questions: jsonb("questions").$type<WorkerSurveyQuestion[]>().notNull(),
+    version: integer("version").notNull().default(1),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "monthly_worker_surveys_month_chk",
+      sql`${table.sendMonth} ~ '^\\d{4}-(0[1-9]|1[0-2])$'`,
+    ),
+    check(
+      "monthly_worker_surveys_questions_chk",
+      sql`jsonb_typeof(${table.questions}) = 'array'`,
+    ),
+  ],
+);
+
+export const monthlyWorkerSurveyResponses = pgTable(
+  "monthly_worker_survey_responses",
+  {
+    workerLogin: text("worker_login")
+      .notNull()
+      .references(() => workerProfiles.login),
+    sendMonth: text("send_month").notNull(),
+    responses: jsonb("responses").$type<WorkerSurveyAnswer[]>().notNull(),
+    surveyVersion: integer("survey_version").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workerLogin, table.sendMonth] }),
+    check(
+      "monthly_worker_survey_responses_month_chk",
+      sql`${table.sendMonth} ~ '^\\d{4}-(0[1-9]|1[0-2])$'`,
+    ),
+    check(
+      "monthly_worker_survey_responses_array_chk",
+      sql`jsonb_typeof(${table.responses}) = 'array'`,
+    ),
   ],
 );
 

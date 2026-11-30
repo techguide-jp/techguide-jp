@@ -1,10 +1,15 @@
 import { expect, test } from "@playwright/test";
+import postgres from "postgres";
 import {
   addMonths,
   currentJstMonth,
   formatMonthLabel,
 } from "../../src/lib/month";
-import { preferenceQuestions } from "../../src/lib/workerPreferences";
+import {
+  defaultWorkerSurveyQuestions,
+  partnerInterestQuestion,
+  workerSurveyEntryHref,
+} from "../../src/lib/workerPreferences";
 
 const letterPath = "/admin/email-previews/monthly-letter";
 
@@ -51,7 +56,10 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
   }
   await page.getByRole("link", { name: "希望アンケートの設問を見る" }).click();
   const survey = page.getByRole("region", { name: "希望アンケートの設問" });
-  for (const question of Object.values(preferenceQuestions)) {
+  for (const question of [
+    ...defaultWorkerSurveyQuestions.map(({ label }) => label),
+    partnerInterestQuestion,
+  ]) {
     await expect(survey.getByText(question, { exact: false })).toBeVisible();
   }
 
@@ -90,6 +98,95 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
   await page.goto("/work/preferences");
   await expect(page).toHaveURL("/workers/worker#preferences-heading");
   await expect(page.getByRole("heading", { name: "現在の希望" })).toBeVisible();
+});
+
+test("配信月別のアンケートを編集し、過去と当月の回答を分けて保存できる", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const month = currentJstMonth();
+  const previous = addMonths(month, -1);
+  const next = addMonths(month, 1);
+  const question = "最近、大切にしている習慣はありますか？";
+  await page.goto("/__e2e/login");
+  await page.goto(letterPath);
+  await page.waitForLoadState("networkidle");
+  const stale = await context.newPage();
+  await stale.goto(letterPath);
+  await stale.waitForLoadState("networkidle");
+
+  const survey = page.getByRole("region", { name: "希望アンケートの設問" });
+  await survey.getByText("設問を編集", { exact: true }).click();
+  await survey.getByRole("button", { name: "設問を追加" }).click();
+  const fourth = survey.getByRole("group", { name: "設問 4", exact: true });
+  await fourth.getByLabel("質問文").fill(question);
+  await fourth
+    .getByLabel("補足（任意）")
+    .fill("差し支えない範囲で教えてください。");
+  await survey.getByRole("button", { name: "設問 1 を外す" }).click();
+  await survey.getByRole("button", { name: "設問を保存" }).click();
+  await expect(survey.getByRole("status")).toHaveText(
+    "翌月配信分の設問を保存しました。",
+  );
+  await page.reload();
+  await expect(survey.getByText(question, { exact: false })).toBeVisible();
+  await expect(
+    survey.getByText(defaultWorkerSurveyQuestions[0].label, { exact: false }),
+  ).toHaveCount(0);
+
+  await stale.getByText("設問を編集", { exact: true }).click();
+  await stale.getByRole("button", { name: "設問を保存" }).click();
+  await expect(stale.getByRole("status")).toContainText(
+    "別の画面で設問が更新されました",
+  );
+  await stale.close();
+
+  const pastWrite = await page.request.post(`${letterPath}?/saveSurvey`, {
+    headers: { origin: baseURL!, accept: "text/html" },
+    form: {
+      surveyMonth: previous,
+      surveyVersion: "0",
+      question,
+      questionHint: "",
+    },
+  });
+  expect(pastWrite.status()).toBe(409);
+  if (!process.env.DATABASE_URL) throw new Error("テストDBが必要です");
+  const sql = postgres(process.env.DATABASE_URL);
+  try {
+    await sql`INSERT INTO monthly_worker_surveys (send_month, questions, updated_by) VALUES (${previous}, ${sql.json([{ label: "前月だけの設問", hint: "" }])}, 'tashua314')`;
+  } finally {
+    await sql.end();
+  }
+
+  await page.goto("/__e2e/login?login=worker");
+  expect((await page.goto(workerSurveyEntryHref(next)))?.status()).toBe(404);
+  await page.goto(workerSurveyEntryHref(previous));
+  await expect(page).toHaveURL(
+    `/workers/worker?surveyMonth=${previous}#preferences-heading`,
+  );
+  await page.getByLabel("前月だけの設問").fill("前月だけの回答");
+  await page.getByRole("radio", { name: "現時点では希望しない" }).check();
+  await page.getByRole("button", { name: "希望を保存" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "現在の希望を保存しました。",
+  );
+  await expect(page.getByLabel("前月だけの設問")).toHaveValue("前月だけの回答");
+
+  const history = page.getByRole("navigation", { name: "アンケートの配信月" });
+  await history.getByRole("link", { name: formatMonthLabel(month) }).click();
+  const currentAnswer = page.getByLabel(defaultWorkerSurveyQuestions[0].label);
+  await expect(currentAnswer).toHaveValue("");
+  await currentAnswer.fill("当月の回答");
+  await page.getByRole("button", { name: "希望を保存" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "現在の希望を保存しました。",
+  );
+  await history.getByRole("link", { name: formatMonthLabel(previous) }).click();
+  await expect(page.getByLabel("前月だけの設問")).toHaveValue("前月だけの回答");
+  await history.getByRole("link", { name: formatMonthLabel(month) }).click();
+  await expect(currentAnswer).toHaveValue("当月の回答");
 });
 
 test("共通の件名とデフォルト文を設定するとプレビューと再表示に反映される", async ({

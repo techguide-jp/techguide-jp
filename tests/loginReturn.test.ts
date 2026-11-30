@@ -35,6 +35,8 @@ describe("案件URLのログイン復帰", () => {
     "/work/a/b/0",
     "/work/a/b/9007199254740992",
     "/work/a/b/1\n",
+    "/work/preferences/2026-13",
+    "/work/preferences/2026-09?next=https://evil.example",
     null,
   ])("不正な戻り先 %s を一覧へ戻す", (value) => {
     expect(safeLoginReturn(value)).toBe("/work");
@@ -55,6 +57,7 @@ describe("案件URLのログイン復帰", () => {
   });
   it.each([
     "/work/preferences",
+    "/work/preferences/2026-09",
     "/admin/email-previews/monthly-letter",
     "/settlements/2026-08/worker",
   ])("通知先の %s をログイン復帰先に引き継ぐ", (path) => {

@@ -10,6 +10,7 @@ import {
   registerCompletionMonthTests,
 } from "./completionMonthCases";
 import { feedbackQuestions } from "../../src/lib/monthlyFeedback";
+import { defaultWorkerSurveyQuestions } from "../../src/lib/workerPreferences";
 import { expect, test } from "@playwright/test";
 import { registerPaymentCommentTests } from "./paymentCommentCases";
 import { registerWorkerNotificationContactTests } from "./workerNotificationContactCases";
@@ -275,22 +276,12 @@ test("本人プロフィールを保存して管理者の稼働確認で見ら�
   ).toBeVisible();
   await page.getByLabel("得意領域").fill("管理画面");
   await page
-    .getByLabel("今後の稼働量・時期・時間帯の希望を教えてください。")
-    .fill("平日夜");
-  const assignmentNote = page.getByLabel(
-    "取り組みたい仕事や、仕事の進め方の希望を教えてください。",
-  );
-  await assignmentNote.fill("短期タスク優先");
-  await page.getByText("希望例を見る", { exact: true }).click();
+    .getByLabel(defaultWorkerSurveyQuestions[0].label)
+    .fill("約束を守る");
   await page
-    .getByRole("button", {
-      name: /AI API \/ LLM 連携の実装に挑戦したい/,
-    })
-    .click();
-  await expect(assignmentNote).toHaveValue(
-    /短期タスク優先\nAI API \/ LLM 連携の実装に挑戦したい/,
-  );
-  await page.getByText("希望例を見る", { exact: true }).click();
+    .getByLabel(defaultWorkerSurveyQuestions[1].label)
+    .fill("勉強会を開いたこと");
+  await page.getByLabel(defaultWorkerSurveyQuestions[2].label).fill("写真");
   await page
     .getByRole("radio", { name: "条件次第で検討したい", exact: true })
     .check();
@@ -299,6 +290,9 @@ test("本人プロフィールを保存して管理者の稼働確認で見ら�
   await page.getByRole("button", { name: "プロフィールを保存" }).click();
 
   await expect(page.getByText("プロフィールを保存しました。")).toBeVisible();
+  await expect(
+    page.getByLabel(defaultWorkerSurveyQuestions[1].label),
+  ).toHaveValue("勉強会を開いたこと");
 
   await page.goto("/admin/work");
   await expect(page.getByRole("heading", { name: "稼働確認" })).toBeVisible();
