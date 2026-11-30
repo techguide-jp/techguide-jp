@@ -26,6 +26,8 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
   baseURL,
 }) => {
   const sendMonth = addMonths(currentJstMonth(), 1);
+  const letterBody =
+    "## 今月のお手紙\n\n- **来月の予定**\n  [最近の動画](https://example.com/video)をご覧ください。\n- いつもありがとうございます。";
   await page.goto("/__e2e/login");
   await page.getByRole("link", { name: "管理モード" }).click();
   await page.getByRole("link", { name: "メール通知", exact: true }).click();
@@ -65,12 +67,14 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
 
   const other = await context.newPage();
   await other.goto(letterPath);
-  await page
-    .getByRole("textbox", { name: "本文" })
-    .fill("今月のお手紙\nいつもありがとうございます。");
+  await page.getByRole("textbox", { name: "本文" }).fill(letterBody);
   await expect(
-    preview.getByText("今月のお手紙", { exact: false }),
+    preview.getByRole("heading", { name: "今月のお手紙", exact: true }),
   ).toBeVisible();
+  await expect(preview.locator("li strong")).toHaveText("来月の予定");
+  const videoLink = preview.getByText("最近の動画", { exact: true });
+  await expect(videoLink).toHaveAttribute("aria-disabled", "true");
+  await expect(videoLink).not.toHaveAttribute("href");
   await page.getByRole("button", { name: "お手紙を保存" }).click();
   await expect(page.getByRole("status")).toHaveText("お手紙を保存しました。");
   await other.getByRole("textbox", { name: "本文" }).fill("古い画面の入力");
@@ -84,8 +88,9 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
   await other.close();
   await page.reload();
   await expect(page.getByRole("textbox", { name: "本文" })).toHaveValue(
-    "今月のお手紙\nいつもありがとうございます。",
+    letterBody,
   );
+  await expect(preview.locator("li strong")).toHaveText("来月の予定");
 
   await page.goto("/__e2e/login?login=worker");
   const denied = await page.request.post(`${letterPath}?/save`, {
