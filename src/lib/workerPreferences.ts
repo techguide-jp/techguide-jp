@@ -14,8 +14,35 @@ export const isWorkerSurveyEntryHref = (path: string) =>
 export const isPublishedWorkerSurveyMonth = (month: string) =>
   isMonthString(month) && month <= currentJstMonth();
 
-export type WorkerSurveyQuestion = { label: string; hint: string };
-export type WorkerSurveyAnswer = WorkerSurveyQuestion & { answer: string };
+export const surveyQuestionFormats = {
+  text: "自由記述",
+  single: "単一選択",
+  multiple: "複数選択",
+} as const;
+export type WorkerSurveyQuestionFormat = keyof typeof surveyQuestionFormats;
+
+export const isSurveyQuestionFormat = (
+  value: string | undefined,
+): value is WorkerSurveyQuestionFormat =>
+  typeof value === "string" && Object.hasOwn(surveyQuestionFormats, value);
+
+export type WorkerSurveyQuestion = { label: string; hint: string } & (
+  | { format?: "text"; options?: never }
+  | { format: "single" | "multiple"; options: string[] }
+);
+export type WorkerSurveyResponse = string | string[];
+export type WorkerSurveyAnswer = WorkerSurveyQuestion & {
+  answer: WorkerSurveyResponse;
+};
+
+export const surveyMultipleAnswerField = (index: number) =>
+  `answerChoices-${index}`;
+
+export const readSurveyOptions = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 
 export const defaultWorkerSurveyQuestions: readonly WorkerSurveyQuestion[] = [
   { label: "仕事や日々の生活で、大切にしていることは何ですか？", hint: "" },
@@ -33,6 +60,8 @@ export const defaultWorkerSurveyQuestions: readonly WorkerSurveyQuestion[] = [
 export const surveyQuestionLimit = 10;
 export const surveyQuestionMaxLength = 200;
 export const surveyHintMaxLength = 250;
+export const surveyOptionMaxLength = 100;
+export const surveyOptionLimit = 20;
 export const preferenceAnswerMaxLength = 2000;
 export const outdatedPreferencesFormMessage =
   "アンケートの設問が更新されました。再読み込みして最新の設問を確認してください。";
@@ -49,7 +78,7 @@ export type PartnerInterest = (typeof partnerInterestOptions)[number]["value"];
 export type WorkerPreferencesInput = {
   month: string;
   surveyVersion: number;
-  answers: string[];
+  answers: WorkerSurveyResponse[];
   partnerInterest: PartnerInterest | "";
   version: number;
 };
@@ -72,9 +101,24 @@ export const readPreferencesInput = (
   ) {
     return null;
   }
+  const responses: WorkerSurveyResponse[] = [];
+  for (const [index, answer] of answers.entries()) {
+    const choices = form.getAll(surveyMultipleAnswerField(index));
+    if (choices.length === 0) {
+      responses.push(answer);
+      continue;
+    }
+    if (
+      answer !== "" ||
+      !choices.every((choice) => typeof choice === "string")
+    ) {
+      return null;
+    }
+    responses.push(choices.filter(Boolean));
+  }
   return {
     month,
-    answers,
+    answers: responses,
     surveyVersion: Number(form.get("surveyVersion") ?? "invalid"),
     partnerInterest: String(
       form.get("partnerInterest") ?? "",

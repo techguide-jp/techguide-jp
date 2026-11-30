@@ -4,9 +4,13 @@ import {
   isPublishedWorkerSurveyMonth,
   outdatedPreferencesFormMessage,
   preferenceAnswerMaxLength,
+  surveyOptionLimit,
+  surveyOptionMaxLength,
   surveyQuestionLimit,
   type WorkerPreferencesInput,
   type WorkerPreferencesView,
+  type WorkerSurveyQuestion,
+  type WorkerSurveyResponse,
 } from "$lib/workerPreferences";
 import {
   getMonthlyWorkerSurvey,
@@ -19,10 +23,13 @@ const inputSchema = z.object({
   surveyVersion: z.number().int().min(0).max(2147483647),
   answers: z
     .array(
-      z
-        .string()
-        .max(preferenceAnswerMaxLength)
-        .transform((value) => value.trim()),
+      z.union([
+        z
+          .string()
+          .max(preferenceAnswerMaxLength)
+          .transform((value) => value.trim()),
+        z.array(z.string().max(surveyOptionMaxLength)).max(surveyOptionLimit),
+      ]),
     )
     .min(1)
     .max(surveyQuestionLimit),
@@ -31,6 +38,25 @@ const inputSchema = z.object({
 });
 
 type Viewer = { login: string; isAdmin: boolean };
+
+const isAllowedSurveyAnswer = (
+  question: WorkerSurveyQuestion,
+  answer: WorkerSurveyResponse,
+): boolean => {
+  if (question.format === "multiple") {
+    return (
+      Array.isArray(answer) &&
+      new Set(answer).size === answer.length &&
+      answer.every((choice) => question.options.includes(choice))
+    );
+  }
+  return (
+    typeof answer === "string" &&
+    (question.format !== "single" ||
+      answer === "" ||
+      question.options.includes(answer))
+  );
+};
 
 export const loadPreferencesForViewer = async (
   login: string,
@@ -48,8 +74,12 @@ export const loadPreferencesForViewer = async (
   ]);
   const response = saved?.response;
   // 既回答の表示と編集には、その人が回答した時点の設問を使う。
-  const questions =
-    response?.responses.map(({ label, hint }) => ({ label, hint })) ??
+  const questions: readonly WorkerSurveyQuestion[] =
+    response?.responses.map(({ label, hint, format, options }) =>
+      format === "single" || format === "multiple"
+        ? { label, hint, format, options }
+        : { label, hint },
+    ) ??
     survey?.questions ??
     defaultWorkerSurveyQuestions;
   return {
@@ -58,7 +88,7 @@ export const loadPreferencesForViewer = async (
     questions,
     answers:
       response?.responses.map(({ answer }) => answer) ??
-      questions.map(() => ""),
+      questions.map(({ format }) => (format === "multiple" ? [] : "")),
     partnerInterest: saved?.partnerInterest ?? "",
     version: saved?.version ?? 0,
     updatedAt: response?.updatedAt ?? null,
@@ -91,6 +121,16 @@ export const updateOwnPreferences = async (
     form.questions.length !== answers.length
   ) {
     return { ok: false, message: outdatedPreferencesFormMessage };
+  }
+  if (
+    !form.questions.every((question, index) =>
+      isAllowedSurveyAnswer(question, answers[index]),
+    )
+  ) {
+    return {
+      ok: false,
+      message: "選択式の設問は表示されている選択肢から回答してください。",
+    };
   }
 
   const saved = await saveWorkerPreferences(

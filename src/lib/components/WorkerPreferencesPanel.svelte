@@ -99,8 +99,11 @@
     {:else}
       <dl>
         {#each saved.questions as question, index (question)}
+          {@const answer = saved.answers[index]}
           <dt>{question.label}</dt>
-          <dd>{saved.answers[index] || "記載なし"}</dd>
+          <dd>
+            {(Array.isArray(answer) ? answer.join("\n") : answer) || "記載なし"}
+          </dd>
         {/each}
         <dt>{partnerInterestQuestion}</dt>
         <dd>

@@ -14,9 +14,14 @@ import {
 } from "$lib/server/notifications/monthlyLetterRepository";
 import type { Actions, PageServerLoad } from "./$types";
 import {
+  isSurveyQuestionFormat,
+  readSurveyOptions,
   surveyHintMaxLength,
+  surveyOptionLimit,
+  surveyOptionMaxLength,
   surveyQuestionLimit,
   surveyQuestionMaxLength,
+  type WorkerSurveyQuestion,
 } from "$lib/workerPreferences";
 import {
   getMonthlyWorkerSurvey,
@@ -52,11 +57,21 @@ export const actions = {
     const version = Number(versionField);
     const labels = form.getAll("question").map(String);
     const hints = form.getAll("questionHint").map(String);
-    const questions = labels.map((label, index) => ({
-      label: label.trim(),
-      hint: (hints[index] ?? "").trim(),
-    }));
-    const surveyInput = { sendMonth, version, questions };
+    const formats = form.getAll("questionFormat").map(String);
+    const options = form.getAll("questionOptions").map(String);
+    const surveyInput = {
+      sendMonth,
+      version,
+      questions: labels.map((label, index) => {
+        const format = formats[index];
+        return {
+          label: label.trim(),
+          hint: (hints[index] ?? "").trim(),
+          format: isSurveyQuestionFormat(format) ? format : ("text" as const),
+          optionsText: options[index] ?? "",
+        };
+      }),
+    };
 
     if (sendMonth !== addMonths(currentJstMonth(), 1)) {
       return fail(409, {
@@ -71,7 +86,7 @@ export const actions = {
       labels.length !== hints.length ||
       labels.length < 1 ||
       labels.length > surveyQuestionLimit ||
-      questions.some(
+      surveyInput.questions.some(
         ({ label, hint }) =>
           !label ||
           label.length > surveyQuestionMaxLength ||
@@ -83,9 +98,41 @@ export const actions = {
         surveyMessage: `設問は1〜${surveyQuestionLimit}問、各${surveyQuestionMaxLength}文字以内で入力してください。補足は${surveyHintMaxLength}文字以内です。`,
       });
     }
+    if (
+      formats.length !== labels.length ||
+      options.length !== labels.length ||
+      !formats.every(isSurveyQuestionFormat)
+    ) {
+      return fail(400, {
+        surveyInput,
+        surveyMessage: "設問ごとに回答形式を選んでください。",
+      });
+    }
+    const questions = surveyInput.questions.map<WorkerSurveyQuestion>(
+      ({ label, hint, format, optionsText }) =>
+        format === "text"
+          ? { label, hint }
+          : { label, hint, format, options: readSurveyOptions(optionsText) },
+    );
+    const invalidOptionsIndex = questions.findIndex(
+      ({ options }) =>
+        options &&
+        (options.length < 2 ||
+          options.length > surveyOptionLimit ||
+          options.some((option) => option.length > surveyOptionMaxLength) ||
+          new Set(options).size !== options.length),
+    );
+    if (invalidOptionsIndex !== -1) {
+      return fail(400, {
+        surveyInput,
+        surveyMessage: `設問${invalidOptionsIndex + 1}の選択肢は、重複しない内容を2〜${surveyOptionLimit}件入力してください。1件あたり${surveyOptionMaxLength}文字以内です。`,
+      });
+    }
     try {
       const saved = await saveMonthlyWorkerSurvey({
-        ...surveyInput,
+        sendMonth,
+        version,
+        questions,
         updatedBy: admin.login,
       });
       if (!saved)

@@ -15,7 +15,11 @@
     defaultWorkerSurveyQuestions,
     partnerInterestOptions,
     partnerInterestQuestion,
+    readSurveyOptions,
     surveyHintMaxLength,
+    surveyOptionLimit,
+    surveyOptionMaxLength,
+    surveyQuestionFormats,
     surveyQuestionLimit,
     surveyQuestionMaxLength,
   } from "$lib/workerPreferences";
@@ -39,11 +43,16 @@
   const initialSurvey = () => ({
     sendMonth: form?.surveyInput?.sendMonth ?? data.sendMonth,
     version: form?.surveyInput?.version ?? data.survey?.version ?? 0,
-    questions: (
-      form?.surveyInput?.questions ??
-      data.survey?.questions ??
-      defaultWorkerSurveyQuestions
-    ).map((question) => ({ ...question })),
+    questions:
+      form?.surveyInput?.questions.map((question) => ({ ...question })) ??
+      (data.survey?.questions ?? defaultWorkerSurveyQuestions).map(
+        ({ label, hint, format, options }) => ({
+          label,
+          hint,
+          format: format ?? "text",
+          optionsText: options?.join("\n") ?? "",
+        }),
+      ),
   });
   let letterDraft = $state(initialLetter());
   let templatesDraft = $state(initialTemplates());
@@ -299,6 +308,31 @@
               bind:value={question.hint}
             />
           </label>
+          <label class="profile-field">
+            回答形式
+            <select name="questionFormat" bind:value={question.format}>
+              {#each Object.entries(surveyQuestionFormats) as [format, label] (format)}
+                <option value={format}>{label}</option>
+              {/each}
+            </select>
+          </label>
+          {#if question.format === "text"}
+            <input
+              type="hidden"
+              name="questionOptions"
+              value={question.optionsText}
+            />
+          {:else}
+            <label class="profile-field">
+              選択肢（1行に1つ）
+              <textarea
+                name="questionOptions"
+                rows="4"
+                maxlength={surveyOptionLimit * (surveyOptionMaxLength + 1)}
+                required
+                bind:value={question.optionsText}></textarea>
+            </label>
+          {/if}
           {#if surveyDraft.questions.length > 1}
             <button
               type="button"
@@ -313,7 +347,13 @@
         <button
           type="button"
           class="button secondary"
-          onclick={() => surveyDraft.questions.push({ label: "", hint: "" })}
+          onclick={() =>
+            surveyDraft.questions.push({
+              label: "",
+              hint: "",
+              format: "text",
+              optionsText: "",
+            })}
           disabled={pendingAction !== null ||
             surveyDraft.questions.length >= surveyQuestionLimit}
         >
@@ -334,8 +374,17 @@
     {#each surveyDraft.questions as question (question)}
       <li>
         {question.label || "（質問文を入力）"}
-        <small class="form-optional">任意</small>
+        <small class="form-optional"
+          >{surveyQuestionFormats[question.format]}・任意</small
+        >
         {#if question.hint}<p class="form-hint">{question.hint}</p>{/if}
+        {#if question.format !== "text"}
+          <ul>
+            {#each readSurveyOptions(question.optionsText) as option, index (index)}
+              <li>{option}</li>
+            {/each}
+          </ul>
+        {/if}
       </li>
     {/each}
     <li>
