@@ -41,6 +41,12 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
     'iframe[title="月次メールの本文プレビュー"]',
   );
   const status = page.getByLabel("申請状況", { exact: true });
+  const settlementButton = preview.getByText("月次精算を確認・申請する", {
+    exact: true,
+  });
+  const surveyButton = preview.getByText("今月のアンケートに回答する", {
+    exact: true,
+  });
   await expect(
     preview.getByText("TechGuideの業務にお力添え", { exact: false }),
   ).toBeVisible();
@@ -52,9 +58,17 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
   ]) {
     await status.selectOption(value);
     await expect(preview.getByText(text, { exact: false })).toBeVisible();
-    await expect(
-      preview.getByText("月次精算を確認・申請する", { exact: true }),
-    ).toHaveCount(value === "required" ? 1 : 0);
+    await expect(settlementButton).toHaveCount(value === "required" ? 1 : 0);
+    if (value === "required") {
+      await expect(settlementButton).toHaveCSS(
+        "background-color",
+        "rgb(0, 82, 204)",
+      );
+      await expect(surveyButton).toHaveCSS(
+        "border-top-color",
+        "rgb(0, 82, 204)",
+      );
+    }
   }
   await page.getByRole("link", { name: "希望アンケートの設問を見る" }).click();
   const survey = page.getByRole("region", { name: "希望アンケートの設問" });
