@@ -189,6 +189,111 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
   await expect(currentAnswer).toHaveValue("当月の回答");
 });
 
+test("設問ごとに回答形式を設定し、単一選択と複数選択を保存・解除できる", async ({
+  page,
+}) => {
+  const month = currentJstMonth();
+  const next = addMonths(month, 1);
+  await page.goto("/__e2e/login");
+  await page.goto(letterPath);
+  await page.waitForLoadState("networkidle");
+  const survey = page.getByRole("region", { name: "希望アンケートの設問" });
+  await survey.getByText("設問を編集", { exact: true }).click();
+  const first = survey.getByRole("group", { name: "設問 1", exact: true });
+  const second = survey.getByRole("group", { name: "設問 2", exact: true });
+  const third = survey.getByRole("group", { name: "設問 3", exact: true });
+  await expect(first.getByLabel("回答形式")).toHaveValue("text");
+  await second.getByLabel("回答形式").selectOption("single");
+  await second.getByLabel("選択肢（1行に1つ）").fill("イベント\n勉強会");
+  await third.getByLabel("回答形式").selectOption("multiple");
+  const choices = third.getByLabel("選択肢（1行に1つ）");
+  await choices.fill("読書\n読書");
+  await survey.getByRole("button", { name: "設問を保存" }).click();
+  await expect(survey.getByRole("status")).toContainText("重複しない内容");
+  await expect(choices).toHaveValue("読書\n読書");
+  await choices.fill("読書\n散歩\n料理");
+  await survey.getByRole("button", { name: "設問を保存" }).click();
+  await expect(survey.getByRole("status")).toHaveText(
+    "翌月配信分の設問を保存しました。",
+  );
+  await page.reload();
+  await expect(
+    survey.getByText("単一選択・任意", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    survey.getByText("複数選択・任意", { exact: true }),
+  ).toBeVisible();
+
+  if (!process.env.DATABASE_URL) throw new Error("テストDBが必要です");
+  const sql = postgres(process.env.DATABASE_URL);
+  try {
+    await sql`INSERT INTO monthly_worker_surveys (send_month, questions, updated_by)
+      SELECT ${month}, questions, updated_by FROM monthly_worker_surveys WHERE send_month = ${next}`;
+  } finally {
+    await sql.end();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/__e2e/login?login=worker");
+  await page.goto(workerSurveyEntryHref(month));
+  await page.waitForLoadState("networkidle");
+  const textAnswer = page.getByRole("textbox", {
+    name: defaultWorkerSurveyQuestions[0].label,
+  });
+  const singleAnswer = page.getByRole("combobox", {
+    name: defaultWorkerSurveyQuestions[1].label,
+  });
+  const multipleAnswer = page.getByRole("group", {
+    name: defaultWorkerSurveyQuestions[2].label,
+  });
+  const reading = multipleAnswer.getByRole("checkbox", { name: "読書" });
+  const walking = multipleAnswer.getByRole("checkbox", { name: "散歩" });
+  const readingLabel = multipleAnswer.getByText("読書", { exact: true });
+  const [controlBox, textBox, rowBox] = await Promise.all([
+    reading.boundingBox(),
+    readingLabel.boundingBox(),
+    reading.locator("..").boundingBox(),
+  ]);
+  expect(
+    textBox!.x - (controlBox!.x + controlBox!.width),
+  ).toBeGreaterThanOrEqual(8);
+  expect(rowBox!.height).toBeGreaterThanOrEqual(48);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await textAnswer.fill("約束を守ること");
+  await singleAnswer.selectOption("勉強会");
+  await readingLabel.click();
+  await expect(reading).toBeChecked();
+  await reading.press("Tab");
+  await expect(walking).toBeFocused();
+  await expect(walking.locator("..")).toHaveCSS("outline-style", "solid");
+  await walking.press("Space");
+  await expect(walking).toBeChecked();
+  await page.getByRole("radio", { name: "現時点では希望しない" }).check();
+  await page.getByRole("button", { name: "希望を保存" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "現在の希望を保存しました。",
+  );
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(textAnswer).toHaveValue("約束を守ること");
+  await expect(singleAnswer).toHaveValue("勉強会");
+  await expect(reading).toBeChecked();
+  await expect(walking).toBeChecked();
+  await singleAnswer.selectOption("");
+  await reading.uncheck();
+  await walking.uncheck();
+  await page.getByRole("button", { name: "希望を保存" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "現在の希望を保存しました。",
+  );
+  await page.reload();
+  await expect(textAnswer).toHaveValue("約束を守ること");
+  await expect(singleAnswer).toHaveValue("");
+  await expect(reading).not.toBeChecked();
+  await expect(walking).not.toBeChecked();
+});
+
 test("共通の件名とデフォルト文を設定するとプレビューと再表示に反映される", async ({
   page,
   context,

@@ -12,7 +12,9 @@ import {
 import {
   defaultWorkerSurveyQuestions,
   readPreferencesInput,
+  surveyMultipleAnswerField,
   type WorkerPreferencesInput,
+  type WorkerSurveyQuestion,
 } from "$lib/workerPreferences";
 
 vi.mock("$lib/server/workers/workerPreferencesRepository", () => ({
@@ -58,7 +60,16 @@ describe("月次アンケート", () => {
       response: {
         workerLogin: "worker",
         sendMonth: previous,
-        responses: [{ label: "前月の質問", hint: "", answer: "前月の回答" }],
+        responses: [
+          { label: "前月の質問", hint: "", answer: "前月の回答" },
+          {
+            label: "前月の複数選択",
+            hint: "",
+            format: "multiple",
+            options: ["読書", "散歩", "料理"],
+            answer: ["読書", "散歩"],
+          },
+        ],
         surveyVersion: 1,
         updatedAt: new Date(),
       },
@@ -67,9 +78,17 @@ describe("月次アンケート", () => {
       await loadPreferencesForViewer("worker", viewer, previous),
     ).toMatchObject({
       month: previous,
-      questions: [{ label: "前月の質問", hint: "" }],
+      questions: [
+        { label: "前月の質問", hint: "" },
+        {
+          label: "前月の複数選択",
+          hint: "",
+          format: "multiple",
+          options: ["読書", "散歩", "料理"],
+        },
+      ],
       surveyVersion: 1,
-      answers: ["前月の回答"],
+      answers: ["前月の回答", ["読書", "散歩"]],
     });
   });
 
@@ -139,6 +158,83 @@ describe("月次アンケート", () => {
       ...input,
       answers: ["", "", ""],
     });
+  });
+
+  it("複数選択が未回答でも前後の回答の位置がずれない", () => {
+    const form = new FormData();
+    form.set("surveyMonth", month);
+    form.set("preferencesVersion", "0");
+    form.set("surveyVersion", "0");
+    form.set("partnerInterest", "conditional");
+    form.append("answer", "朝");
+    form.append("answer", "");
+    form.append(surveyMultipleAnswerField(1), "");
+    form.append("answer", "自由記述の回答");
+    expect(readPreferencesInput(form)?.answers).toEqual([
+      "朝",
+      [],
+      "自由記述の回答",
+    ]);
+    form.append(surveyMultipleAnswerField(1), "読書");
+    form.append(surveyMultipleAnswerField(1), "散歩");
+    expect(readPreferencesInput(form)?.answers).toEqual([
+      "朝",
+      ["読書", "散歩"],
+      "自由記述の回答",
+    ]);
+  });
+
+  it("設問にない選択肢・選択肢の重複・形式違いを拒否する", async () => {
+    const questions: WorkerSurveyQuestion[] = [
+      { label: "時間帯", hint: "", format: "single", options: ["朝", "夜"] },
+      {
+        label: "趣味",
+        hint: "",
+        format: "multiple",
+        options: ["読書", "散歩"],
+      },
+    ];
+    vi.mocked(getMonthlyWorkerSurvey).mockResolvedValue({
+      sendMonth: month,
+      questions,
+      version: 1,
+      updatedBy: "admin",
+      updatedAt: new Date(),
+    });
+    expect(
+      (await loadPreferencesForViewer("worker", viewer, month))?.answers,
+    ).toEqual(["", []]);
+    const choiceInput = { ...input, surveyVersion: 1 };
+    for (const answers of [
+      ["昼", ["読書"]],
+      ["朝", ["映画"]],
+      ["朝", ["読書", "読書"]],
+      [["朝"], ["読書"]],
+      ["朝", "読書"],
+    ]) {
+      expect(
+        (
+          await updateOwnPreferences("worker", "worker", {
+            ...choiceInput,
+            answers,
+          })
+        ).ok,
+      ).toBe(false);
+    }
+    expect(saveWorkerPreferences).not.toHaveBeenCalled();
+    const answers = ["朝", ["読書", "散歩"]];
+    expect(
+      (
+        await updateOwnPreferences("worker", "worker", {
+          ...choiceInput,
+          answers,
+        })
+      ).ok,
+    ).toBe(true);
+    expect(vi.mocked(saveWorkerPreferences).mock.calls[0][2]).toEqual([
+      { ...questions[0], answer: "朝" },
+      { ...questions[1], answer: ["読書", "散歩"] },
+    ]);
   });
 
   it("上限超過・設問の版違い・同時更新を成功扱いにしない", async () => {

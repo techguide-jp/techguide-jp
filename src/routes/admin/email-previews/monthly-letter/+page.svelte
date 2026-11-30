@@ -15,7 +15,11 @@
     defaultWorkerSurveyQuestions,
     partnerInterestOptions,
     partnerInterestQuestion,
+    readSurveyOptions,
     surveyHintMaxLength,
+    surveyOptionLimit,
+    surveyOptionMaxLength,
+    surveyQuestionFormats,
     surveyQuestionLimit,
     surveyQuestionMaxLength,
   } from "$lib/workerPreferences";
@@ -39,16 +43,21 @@
   const initialSurvey = () => ({
     sendMonth: form?.surveyInput?.sendMonth ?? data.sendMonth,
     version: form?.surveyInput?.version ?? data.survey?.version ?? 0,
-    questions: (
-      form?.surveyInput?.questions ??
-      data.survey?.questions ??
-      defaultWorkerSurveyQuestions
-    ).map((question) => ({ ...question })),
+    questions:
+      form?.surveyInput?.questions.map((question) => ({ ...question })) ??
+      (data.survey?.questions ?? defaultWorkerSurveyQuestions).map(
+        ({ label, hint, format, options }) => ({
+          label,
+          hint,
+          format: format ?? "text",
+          optionsText: options?.join("\n") ?? "",
+        }),
+      ),
   });
   let letterDraft = $state(initialLetter());
   let templatesDraft = $state(initialTemplates());
   let surveyDraft = $state(initialSurvey());
-  const initiallyEditingSurvey = () => Boolean(form?.surveyInput);
+  const initiallyEditingSurvey = () => Boolean(form?.surveyMessage);
   let surveyEditorOpen = $state(initiallyEditingSurvey());
   let submissionStatus = $state<MonthlyLetterSubmissionStatus>("required");
   const preview = $derived(
@@ -257,17 +266,12 @@
   aria-labelledby="survey-preview"
 >
   <h2 id="survey-preview">希望アンケートの設問</h2>
-  <p>
+  <p class="survey-period">
     {formatMonthLabel(
       data.sendMonth,
     )}配信分です。設問は配信月に入ると確定します。
   </p>
-  {#if form?.surveyMessage}
-    <p class={form.surveyInput ? "form-error" : "notice"} role="status">
-      {form.surveyMessage}
-    </p>
-  {/if}
-  <details bind:open={surveyEditorOpen}>
+  <details class="survey-editor" bind:open={surveyEditorOpen}>
     <summary>設問を編集</summary>
     <form
       method="POST"
@@ -282,8 +286,8 @@
           disabled={pendingAction === "save-survey"}
         >
           <legend>設問 {index + 1}</legend>
-          <label class="profile-field">
-            質問文
+          <label class="profile-field survey-field-wide">
+            <span>質問文</span>
             <input
               name="question"
               required
@@ -292,17 +296,42 @@
             />
           </label>
           <label class="profile-field">
-            補足（任意）
+            <span>回答形式</span>
+            <select name="questionFormat" bind:value={question.format}>
+              {#each Object.entries(surveyQuestionFormats) as [format, label] (format)}
+                <option value={format}>{label}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="profile-field">
+            <span>補足（任意）</span>
             <input
               name="questionHint"
               maxlength={surveyHintMaxLength}
               bind:value={question.hint}
             />
           </label>
+          {#if question.format === "text"}
+            <input
+              type="hidden"
+              name="questionOptions"
+              value={question.optionsText}
+            />
+          {:else}
+            <label class="profile-field survey-field-wide">
+              <span>選択肢（1行に1つ）</span>
+              <textarea
+                name="questionOptions"
+                rows="4"
+                maxlength={surveyOptionLimit * (surveyOptionMaxLength + 1)}
+                required
+                bind:value={question.optionsText}></textarea>
+            </label>
+          {/if}
           {#if surveyDraft.questions.length > 1}
             <button
               type="button"
-              class="button secondary"
+              class="button ghost question-remove"
               onclick={() => surveyDraft.questions.splice(index, 1)}
               aria-label={`設問 ${index + 1} を外す`}>この設問を外す</button
             >
@@ -313,7 +342,13 @@
         <button
           type="button"
           class="button secondary"
-          onclick={() => surveyDraft.questions.push({ label: "", hint: "" })}
+          onclick={() =>
+            surveyDraft.questions.push({
+              label: "",
+              hint: "",
+              format: "text",
+              optionsText: "",
+            })}
           disabled={pendingAction !== null ||
             surveyDraft.questions.length >= surveyQuestionLimit}
         >
@@ -328,14 +363,29 @@
             surveyDraft.sendMonth !== data.sendMonth}
         />
       </div>
+      {#if form?.surveyMessage}
+        <p class={form.surveyInput ? "form-error" : "notice"} role="status">
+          {form.surveyMessage}
+        </p>
+      {/if}
     </form>
   </details>
-  <ol>
+  <h3 class="survey-preview-heading">回答プレビュー</h3>
+  <ol class="survey-question-list">
     {#each surveyDraft.questions as question (question)}
       <li>
         {question.label || "（質問文を入力）"}
-        <small class="form-optional">任意</small>
+        <small class="form-optional"
+          >{surveyQuestionFormats[question.format]}・任意</small
+        >
         {#if question.hint}<p class="form-hint">{question.hint}</p>{/if}
+        {#if question.format !== "text"}
+          <ul>
+            {#each readSurveyOptions(question.optionsText) as option, index (index)}
+              <li>{option}</li>
+            {/each}
+          </ul>
+        {/if}
       </li>
     {/each}
     <li>
@@ -397,38 +447,90 @@
     margin-top: 1rem;
     max-width: 48rem;
   }
+  .survey-period {
+    margin: 0 0 1rem;
+    color: #475569;
+  }
+  .survey-editor {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #f8fafc;
+  }
+  .survey-editor summary {
+    padding: 0.875rem 1rem;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .survey-editor form {
+    display: grid;
+    gap: 1rem;
+    padding: 0 1rem 1rem;
+  }
   .survey-question {
     min-width: 0;
     margin: 0;
+    padding: 0.875rem 1rem 1rem;
     display: grid;
-    gap: 0.5rem;
+    gap: 0.875rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.625rem;
+    background: white;
   }
-  .survey-question button {
-    justify-self: start;
+  .survey-question legend {
+    padding-inline: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #334155;
+  }
+  .survey-field-wide,
+  .question-remove {
+    grid-column: 1 / -1;
+  }
+  .question-remove {
+    justify-self: end;
   }
   .survey-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
   }
-  .survey-preview summary {
-    cursor: pointer;
-    font-weight: 600;
+  .survey-editor [role="status"] {
+    margin: 0;
   }
-  .survey-preview ol,
-  .survey-preview ul {
+  .survey-preview-heading {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1rem;
+  }
+  .survey-question-list {
+    margin: 0;
     padding-inline-start: 1.5rem;
-  }
-  .survey-preview ol {
     list-style: decimal;
   }
-  .survey-preview ul {
+  .survey-question-list ul {
+    padding-inline-start: 1.5rem;
     list-style: disc;
     font-weight: normal;
-    margin-block: 0.5rem;
+    margin-block: 0.375rem 0;
   }
-  .survey-preview ol > li {
-    margin-top: 0.75rem;
+  .survey-question-list > li {
+    padding-block: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+  .survey-question-list > li + li {
+    border-top: 1px solid #e2e8f0;
+  }
+  .survey-question-list .form-hint {
+    margin: 0.25rem 0 0;
+  }
+  @media (min-width: 640px) {
+    .survey-question {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+  }
+  @media (max-width: 639px) {
+    .survey-actions > :global(.button) {
+      flex: 1 1 8rem;
+    }
   }
   @media (min-width: 960px) {
     .letter-layout {
