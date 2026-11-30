@@ -168,6 +168,8 @@
           bind:value={letterDraft.body}
         />
         <p id="letter-fallback" class="muted">
+          本文とデフォルト文では Markdown
+          で太字・リンク・見出し・箇条書きを使えます。
           空欄で保存すると、共通設定のデフォルト文で配信します。
         </p>
         <ActionSubmit

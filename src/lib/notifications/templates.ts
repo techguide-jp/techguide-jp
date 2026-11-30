@@ -2,6 +2,7 @@ import type {
   NotificationMessage,
   SettlementNotificationInput,
 } from "$lib/server/notifications/notificationTypes";
+import { markdownInline } from "$lib/markdownInline";
 import {
   defaultMonthlyLetterTemplates,
   monthlyLetterAdminHref,
@@ -23,6 +24,122 @@ const escapeHtml = (value: string): string =>
         '"': "&quot;",
       })[character] ?? character,
   );
+
+type LetterBlock =
+  | { kind: "paragraph"; lines: string[] }
+  | { kind: "heading"; level: number; text: string }
+  | { kind: "list"; start: number | null; items: string[][] };
+
+const readLetterBlocks = (body: string): LetterBlock[] => {
+  const blocks: LetterBlock[] = [];
+  let current: LetterBlock | undefined;
+  for (const line of body.split(/\r\n?|\n/)) {
+    if (!line.trim()) {
+      current = undefined;
+      continue;
+    }
+    const heading = /^ {0,3}(#{1,6})[ \t]+(.+)$/.exec(line);
+    if (heading) {
+      blocks.push({
+        kind: "heading",
+        level: heading[1].length,
+        text: heading[2],
+      });
+      current = undefined;
+      continue;
+    }
+    const item = /^ {0,3}(?:[-+*]|(\d{1,9})[.)])[ \t]+(.*)$/.exec(line);
+    if (item) {
+      const start = item[1] ? Number(item[1]) : null;
+      if (
+        current?.kind === "list" &&
+        (current.start === null) === (start === null)
+      ) {
+        current.items.push([item[2]]);
+      } else {
+        current = { kind: "list", start, items: [[item[2]]] };
+        blocks.push(current);
+      }
+      continue;
+    }
+    if (current?.kind === "list" && /^(?: {2,}|\t)/.test(line)) {
+      current.items.at(-1)?.push(line.trimStart());
+      continue;
+    }
+    if (current?.kind === "paragraph") {
+      current.lines.push(line);
+    } else {
+      current = { kind: "paragraph", lines: [line] };
+      blocks.push(current);
+    }
+  }
+  return blocks;
+};
+
+const renderLetterLines = (lines: string[]) => {
+  const parts = lines.map((line) => markdownInline(line));
+  return {
+    text: parts
+      .map((line) =>
+        line
+          .map((part) =>
+            part.kind === "link" ? `${part.text} (${part.href})` : part.text,
+          )
+          .join(""),
+      )
+      .join("\n"),
+    html: parts
+      .map((line) =>
+        line
+          .map((part) => {
+            const text = escapeHtml(part.text);
+            if (part.kind === "strong") return `<strong>${text}</strong>`;
+            if (part.kind === "code") return `<code>${text}</code>`;
+            if (part.kind === "link")
+              return `<a href="${escapeHtml(part.href)}" style="color:#0052cc;text-decoration:underline;">${text}</a>`;
+            return text;
+          })
+          .join(""),
+      )
+      .join("<br>"),
+  };
+};
+
+const renderLetterBody = (body: string) => {
+  const blocks = readLetterBlocks(body).map((block) => {
+    if (block.kind === "list") {
+      const items = block.items.map(renderLetterLines);
+      const tag = block.start === null ? "ul" : "ol";
+      const start =
+        block.start === null || block.start === 1
+          ? ""
+          : ` start="${block.start}"`;
+      return {
+        html: `<${tag}${start} style="margin:0 0 16px;padding-left:24px;">${items.map(({ html }) => `<li>${html}</li>`).join("")}</${tag}>`,
+        text: items
+          .map(
+            ({ text }, index) =>
+              `${block.start === null ? "-" : `${block.start + index}.`} ${text.replaceAll("\n", "\n  ")}`,
+          )
+          .join("\n"),
+      };
+    }
+    if (block.kind === "heading") {
+      const { text, html } = renderLetterLines([block.text]);
+      const tag = `h${Math.min(block.level + 1, 6)}`;
+      return {
+        text,
+        html: `<${tag} style="margin:0 0 12px;font-size:17px;">${html}</${tag}>`,
+      };
+    }
+    const { text, html } = renderLetterLines(block.lines);
+    return { text, html: `<p style="margin:0 0 16px;">${html}</p>` };
+  });
+  return {
+    html: `<div style="margin:0 0 24px;overflow-wrap:anywhere;">${blocks.map(({ html }) => html).join("")}</div>`,
+    text: blocks.map(({ text }) => text).join("\n\n"),
+  };
+};
 
 const formatMonth = (month: string): string => {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
@@ -234,6 +351,7 @@ export const buildSettlementNotification = (
     ? `${detailUrl}/notice?supplemental=${encodeURIComponent(input.supplementalPaymentId)}`
     : `${detailUrl}/notice`;
   const content = buildEmailContent(input);
+  const letter = content.letter ? renderLetterBody(content.letter) : undefined;
   const actionUrl = content.actionPath
     ? `${origin}${content.actionPath}`
     : detailUrl;
@@ -250,7 +368,7 @@ export const buildSettlementNotification = (
   const text = [
     `${content.greeting}\n`,
     content.appreciation,
-    content.letter,
+    letter?.text,
     content.introduction,
     content.showSettlementLink ? `${settlementLabel}\n${detailUrl}` : "",
     textDetails,
@@ -274,9 +392,7 @@ export const buildSettlementNotification = (
   const appreciationHtml = content.appreciation
     ? `<p style="margin:0 0 16px;font-size:15px;">${escapeHtml(content.appreciation)}</p>`
     : "";
-  const letterHtml = content.letter
-    ? `<p style="margin:0 0 24px;overflow-wrap:anywhere">${escapeHtml(content.letter).replace(/\n/g, "<br>")}</p>`
-    : "";
+  const letterHtml = letter?.html ?? "";
   const settlementHtml = content.showSettlementLink
     ? `<p style="margin:0 0 16px;"><a href="${escapeHtml(detailUrl)}">${settlementLabel}</a></p>`
     : "";

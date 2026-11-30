@@ -78,6 +78,68 @@ describe("email notification templates", () => {
     },
   );
 
+  it("月次メールの本文とデフォルト文にMarkdownを反映する", () => {
+    const body = [
+      "## 来月のお知らせ",
+      "",
+      "こんにちは、**{名前}さん**。",
+      "",
+      "- **イベントを開催します**",
+      "  [最近の動画](https://example.com/watch?id=1&source=mail)をご覧ください。",
+      "- 詳細は `guide` をご確認ください。",
+      "",
+      "3. 最初の手順",
+      "4. 次の手順",
+      "",
+      "<b>そのまま表示</b> [別の資料](ftp://example.com/file)",
+    ].join("\r\n");
+    const input = {
+      type: "monthly_submission_reminder",
+      month: "2026-08",
+      operationId,
+      assigneeLogin: "worker",
+      workerDisplayName: "作業者",
+      occurredAt: new Date("2026-09-01T00:00:00Z"),
+      taxExcludedYen: 0,
+      taxIncludedYen: 0,
+    } as const;
+    for (const monthlyLetterBody of [body, ""]) {
+      const message = buildSettlementNotification(
+        {
+          ...input,
+          monthlyLetterBody,
+          monthlyLetterTemplates: {
+            requiredSubject: "お手紙",
+            standardSubject: "お手紙",
+            defaultBody: body,
+          },
+        },
+        "https://example.com",
+      );
+      expect(message.html).toContain(
+        '<h3 style="margin:0 0 12px;font-size:17px;">来月のお知らせ</h3>',
+      );
+      expect(message.html).toContain(
+        "こんにちは、<strong>作業者さん</strong>。",
+      );
+      expect(message.html).toContain(
+        "<li><strong>イベントを開催します</strong><br>",
+      );
+      expect(message.html).toContain(
+        'href="https://example.com/watch?id=1&amp;source=mail"',
+      );
+      expect(message.html).toContain("最近の動画</a>をご覧ください。");
+      expect(message.html).toContain("<code>guide</code>");
+      expect(message.html).toContain('<ol start="3"');
+      expect(message.html).toContain("&lt;b&gt;そのまま表示&lt;/b&gt;");
+      expect(message.html).not.toContain('href="ftp:');
+      expect(message.text).toContain(
+        "- イベントを開催します\n  最近の動画 (https://example.com/watch?id=1&source=mail)をご覧ください。",
+      );
+      expect(message.text).toContain("3. 最初の手順\n4. 次の手順");
+    }
+  });
+
   it("申請メールに対象月・対象者・日時・安全な詳細リンクを含める", () => {
     const message = buildSettlementNotification(
       {
