@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
+import { addMonths, currentJstMonth } from "$lib/month";
 import { db, postgresClient } from "$lib/server/db/client";
 import {
   auditLogs,
@@ -30,7 +31,7 @@ const feedback = {
   version: 0,
 };
 const preferences = {
-  month: "2026-09",
+  month: currentJstMonth(),
   surveyVersion: 0,
   partnerInterest: "not_interested" as const,
   version: 0,
@@ -211,7 +212,7 @@ export const registerMonthlyFeedbackDbTests = (): void => {
     await approval;
     expect(await saving).toBe(false);
   });
-  it("精算なしの希望保存・同時更新・基本情報保存で最新の希望を保持する", async () => {
+  it("精算なしの希望保存・同時更新・過去分や基本情報の編集で最新の希望を保持する", async () => {
     await db.insert(workerProfiles).values({
       login: "worker",
       displayName: "既存",
@@ -232,15 +233,21 @@ export const registerMonthlyFeedbackDbTests = (): void => {
     ]);
     expect(outcomes.filter(Boolean)).toHaveLength(1);
     const [before] = await db.select().from(monthlyWorkerSurveyResponses);
-    const otherMonth = "2026-10";
-    const laterResponses = [
-      { label: "翌月の設問", hint: "", answer: "翌月の回答" },
+    const previousMonth = addMonths(preferences.month, -1);
+    const previousResponses = [
+      { label: "前月の設問", hint: "", answer: "前月の回答" },
     ];
     expect(
       await saveWorkerPreferences(
         "worker",
-        { ...preferences, month: otherMonth, surveyVersion: 1, version: 1 },
-        laterResponses,
+        {
+          ...preferences,
+          month: previousMonth,
+          partnerInterest: "interested",
+          surveyVersion: 1,
+          version: 1,
+        },
+        previousResponses,
       ),
     ).toBe(true);
     await upsertWorkerSelfProfile({
@@ -262,8 +269,8 @@ export const registerMonthlyFeedbackDbTests = (): void => {
       expect.arrayContaining([
         before,
         expect.objectContaining({
-          sendMonth: otherMonth,
-          responses: laterResponses,
+          sendMonth: previousMonth,
+          responses: previousResponses,
         }),
       ]),
     );

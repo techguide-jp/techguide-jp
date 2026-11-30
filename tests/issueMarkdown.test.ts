@@ -4,6 +4,7 @@ import {
   issueMarkdownInline,
   issueMarkdownTask,
 } from "$lib/issueMarkdown";
+import { markdownInline } from "$lib/markdownInline";
 
 describe("Issue本文の安全な表示", () => {
   it("HTMLを表示用文字列として保持し、リンクの実行スキームを拒否する", () => {
@@ -45,5 +46,39 @@ describe("Issue本文の安全な表示", () => {
     expect(issueMarkdownTask("[x](https://example.com)")).toBeNull();
     expect(issueMarkdownTask("本文中の [ ] 記号")).toBeNull();
     expect(issueMarkdownTask("[ ]直後に空白がない記号")).toBeNull();
+  });
+});
+
+describe("インラインMarkdown", () => {
+  it("URLに括弧を含むリンク、太字、インラインコードを表示する", () => {
+    expect(
+      markdownInline(
+        "[参考ページ](https://example.com/guide_(2026)?a=1&b=2) **重要** `項目`",
+      ),
+    ).toEqual([
+      {
+        kind: "link",
+        text: "参考ページ",
+        href: "https://example.com/guide_(2026)?a=1&b=2",
+      },
+      { kind: "text", text: " " },
+      { kind: "strong", text: "重要" },
+      { kind: "text", text: " " },
+      { kind: "code", text: "項目" },
+    ]);
+  });
+
+  it("基準URLがない画面では絶対HTTP URLだけをリンクにする", () => {
+    const relative = "[相対パス](/guide)";
+    const mail = "[メール](mailto:help@example.com)";
+    expect(markdownInline(relative)).toEqual([
+      { kind: "text", text: relative },
+    ]);
+    expect(markdownInline(mail)).toEqual([{ kind: "text", text: mail }]);
+    expect(
+      issueMarkdownInline(relative, "https://github.com/org/repo/issues/1"),
+    ).toEqual([
+      { kind: "link", text: "相対パス", href: "https://github.com/guide" },
+    ]);
   });
 });

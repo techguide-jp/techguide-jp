@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { markdownInline } from "$lib/markdownInline";
 import {
+  defaultWorkerPartnerQuestion,
   defaultWorkerSurveyQuestions,
   isPublishedWorkerSurveyMonth,
   outdatedPreferencesFormMessage,
@@ -33,7 +35,7 @@ const inputSchema = z.object({
     )
     .min(1)
     .max(surveyQuestionLimit),
-  partnerInterest: z.enum(["interested", "conditional", "not_interested"]),
+  partnerInterest: z.enum(["", "interested", "conditional", "not_interested"]),
   version: z.number().int().min(0).max(2147483646),
 });
 
@@ -74,22 +76,41 @@ export const loadPreferencesForViewer = async (
   ]);
   const response = saved?.response;
   // 既回答の表示と編集には、その人が回答した時点の設問を使う。
+  const savedQuestions = response?.responses.filter(
+    (question) => question.kind !== "partnerInterest",
+  );
   const questions: readonly WorkerSurveyQuestion[] =
-    response?.responses.map(({ label, hint, format, options }) =>
+    savedQuestions?.map(({ label, hint, format, options, required }) =>
       format === "single" || format === "multiple"
-        ? { label, hint, format, options }
-        : { label, hint },
+        ? { label, hint, format, options, required }
+        : { label, hint, required },
     ) ??
-    survey?.questions ??
+    survey?.questions.filter(
+      (question) => question.kind !== "partnerInterest",
+    ) ??
     defaultWorkerSurveyQuestions;
+  const savedPartner = response?.responses.find(
+    (question) => question.kind === "partnerInterest",
+  );
+  const partnerQuestion =
+    (response
+      ? savedPartner
+      : survey?.questions.find(
+          (question) => question.kind === "partnerInterest",
+        )) ?? defaultWorkerPartnerQuestion;
   return {
     month,
     surveyVersion: response?.surveyVersion ?? survey?.version ?? 0,
     questions,
+    partnerQuestion: {
+      kind: partnerQuestion.kind,
+      label: partnerQuestion.label,
+      required: partnerQuestion.required,
+    },
     answers:
-      response?.responses.map(({ answer }) => answer) ??
+      savedQuestions?.map(({ answer }) => answer) ??
       questions.map(({ format }) => (format === "multiple" ? [] : "")),
-    partnerInterest: saved?.partnerInterest ?? "",
+    partnerInterest: savedPartner?.answer ?? saved?.partnerInterest ?? "",
     version: saved?.version ?? 0,
     updatedAt: response?.updatedAt ?? null,
   };
@@ -106,7 +127,8 @@ export const updateOwnPreferences = async (
   if (!parsed.success)
     return {
       ok: false,
-      message: "参画希望を選択し、各項目を2,000文字以内で入力してください。",
+      message:
+        "自由記述は2,000文字以内で入力し、選択式は表示されている選択肢から選んでください。",
     };
 
   const { answers, ...entry } = parsed.data;
@@ -133,14 +155,29 @@ export const updateOwnPreferences = async (
     };
   }
 
-  const saved = await saveWorkerPreferences(
-    login,
-    entry,
-    form.questions.map((question, index) => ({
+  const unanswered = form.questions.find(
+    (question, index) => question.required && answers[index].length === 0,
+  );
+  if (unanswered) {
+    const label = markdownInline(unanswered.label)
+      .map(({ text }) => text)
+      .join("");
+    return {
+      ok: false,
+      message: `「${label}」は必須です。回答してください。`,
+    };
+  }
+  if (form.partnerQuestion.required && !entry.partnerInterest) {
+    return { ok: false, message: "提携案件への参画希望は必須です。" };
+  }
+
+  const saved = await saveWorkerPreferences(login, entry, [
+    ...form.questions.map((question, index) => ({
       ...question,
       answer: answers[index],
     })),
-  );
+    { ...form.partnerQuestion, answer: entry.partnerInterest },
+  ]);
   return saved
     ? { ok: true }
     : {

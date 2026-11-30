@@ -5,10 +5,11 @@ import {
   monthlyWorkerSurveys,
   workerProfiles,
 } from "$lib/server/db/schema";
+import { currentJstMonth } from "$lib/month";
 import type {
   WorkerPreferencesInput,
   WorkerSurveyAnswer,
-  WorkerSurveyQuestion,
+  WorkerSurveyDefinitionQuestion,
 } from "$lib/workerPreferences";
 
 export const getMonthlyWorkerSurvey = async (sendMonth: string) => {
@@ -21,7 +22,7 @@ export const getMonthlyWorkerSurvey = async (sendMonth: string) => {
 
 export const saveMonthlyWorkerSurvey = async (input: {
   sendMonth: string;
-  questions: WorkerSurveyQuestion[];
+  questions: WorkerSurveyDefinitionQuestion[];
   updatedBy: string;
   version: number;
 }) => {
@@ -87,20 +88,24 @@ export const saveWorkerPreferences = async (
 ): Promise<boolean> =>
   db.transaction(async (tx) => {
     const updatedAt = new Date();
-    const partnerInterest = input.partnerInterest || null;
+    // 過去の回答を編集しても、次回に引き継ぐ現在の参画希望は変えない。
+    const currentInterest =
+      input.month === currentJstMonth(updatedAt)
+        ? { partnerInterest: input.partnerInterest || null }
+        : {};
     const [saved] = await tx
       .insert(workerProfiles)
       .values({
         login,
         displayName: login,
-        partnerInterest,
+        ...currentInterest,
         preferencesVersion: 1,
         preferencesUpdatedAt: updatedAt,
       })
       .onConflictDoUpdate({
         target: workerProfiles.login,
         set: {
-          partnerInterest,
+          ...currentInterest,
           preferencesVersion: sql`${workerProfiles.preferencesVersion} + 1`,
           preferencesUpdatedAt: updatedAt,
           updatedAt,

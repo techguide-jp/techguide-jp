@@ -2,7 +2,10 @@
   import { enhance } from "$app/forms";
   import type { SubmitFunction } from "@sveltejs/kit";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
+  import InlineMarkdown from "$lib/components/InlineMarkdown.svelte";
+  import MonthlyLetterTemplateField from "$lib/components/MonthlyLetterTemplateField.svelte";
   import { formatDateTime } from "$lib/format";
+  import { markdownInline } from "$lib/markdownInline";
   import {
     monthlyLetterMaxLength,
     monthlyLetterSubjectMaxLength,
@@ -12,9 +15,9 @@
   import { formatMonthLabel } from "$lib/month";
   import { buildSettlementNotification } from "$lib/notifications/templates";
   import {
+    defaultWorkerPartnerQuestion,
     defaultWorkerSurveyQuestions,
     partnerInterestOptions,
-    partnerInterestQuestion,
     readSurveyOptions,
     surveyHintMaxLength,
     surveyOptionLimit,
@@ -40,20 +43,29 @@
     ...form?.templateInput,
     version: form?.templatesVersion ?? data.templates.version,
   });
-  const initialSurvey = () => ({
-    sendMonth: form?.surveyInput?.sendMonth ?? data.sendMonth,
-    version: form?.surveyInput?.version ?? data.survey?.version ?? 0,
-    questions:
-      form?.surveyInput?.questions.map((question) => ({ ...question })) ??
-      (data.survey?.questions ?? defaultWorkerSurveyQuestions).map(
-        ({ label, hint, format, options }) => ({
-          label,
-          hint,
-          format: format ?? "text",
-          optionsText: options?.join("\n") ?? "",
-        }),
-      ),
-  });
+  const initialSurvey = () => {
+    const questions = data.survey?.questions ?? defaultWorkerSurveyQuestions;
+    return {
+      sendMonth: form?.surveyInput?.sendMonth ?? data.sendMonth,
+      version: form?.surveyInput?.version ?? data.survey?.version ?? 0,
+      questions:
+        form?.surveyInput?.questions.map((question) => ({ ...question })) ??
+        questions
+          .filter((question) => question.kind !== "partnerInterest")
+          .map(({ label, hint, format, options, required }) => ({
+            label,
+            hint,
+            format: format ?? "text",
+            optionsText: options?.join("\n") ?? "",
+            required: required ?? false,
+          })),
+      partnerQuestion: {
+        ...(form?.surveyInput?.partnerQuestion ??
+          questions.find((question) => question.kind === "partnerInterest") ??
+          defaultWorkerPartnerQuestion),
+      },
+    };
+  };
   let letterDraft = $state(initialLetter());
   let templatesDraft = $state(initialTemplates());
   let surveyDraft = $state(initialSurvey());
@@ -125,7 +137,7 @@
     <section class="panel letter-panel">
       <h2>翌月配信の本文</h2>
       <p>
-        登録者一覧の全員に同じお手紙を送ります。アンケートへのリンクと、{formatMonthLabel(
+        登録者一覧の全員にお手紙を送ります。アンケートへのリンクと、{formatMonthLabel(
           data.settlementMonth,
         )}分の申請状況に応じた案内がメールに入ります。
       </p>
@@ -146,16 +158,15 @@
       <form method="POST" action="?/save" use:enhance={submit("save-letter")}>
         <input type="hidden" name="sendMonth" value={letterDraft.sendMonth} />
         <input type="hidden" name="version" value={letterDraft.version} />
-        <label class="profile-field">
-          本文
-          <textarea
-            name="body"
-            rows="10"
-            maxlength={monthlyLetterMaxLength}
-            aria-describedby="letter-fallback"
-            readonly={pendingAction === "save-letter"}
-            bind:value={letterDraft.body}></textarea>
-        </label>
+        <MonthlyLetterTemplateField
+          label="本文"
+          name="body"
+          rows={10}
+          maxLength={monthlyLetterMaxLength}
+          describedBy="letter-fallback"
+          readonly={pendingAction === "save-letter"}
+          bind:value={letterDraft.body}
+        />
         <p id="letter-fallback" class="muted">
           空欄で保存すると、共通設定のデフォルト文で配信します。
         </p>
@@ -171,11 +182,9 @@
 
     <section class="panel letter-panel" aria-labelledby="templates-heading">
       <h2 id="templates-heading">月次メールの共通設定</h2>
-      <p id="target-month-hint">
-        設定は毎月の配信に使われます。<code>{"{対象月}"}</code
-        >は「{formatMonthLabel(
-          data.settlementMonth,
-        )}」のような精算対象月に置き換わります。
+      <p id="template-variables-hint">
+        変数は配信時に宛先に合わせて置き換わります。<code>{"{名前}さん"}</code>
+        は作業者の表示名、<code>{"{対象月}"}</code> は精算の対象月を使います。
       </p>
       {#if form?.templatesMessage}
         <p class={form.templateInput ? "form-error" : "notice"} role="status">
@@ -192,41 +201,34 @@
           name="templatesVersion"
           value={templatesDraft.version}
         />
-        <label class="profile-field">
-          件名（未申請者向け）
-          <input
-            name="requiredSubject"
-            type="text"
-            required
-            maxlength={monthlyLetterSubjectMaxLength}
-            aria-describedby="target-month-hint"
-            readonly={pendingAction === "save-templates"}
-            bind:value={templatesDraft.requiredSubject}
-          />
-        </label>
-        <label class="profile-field">
-          件名（提出済み・承認済み・精算対象なし）
-          <input
-            name="standardSubject"
-            type="text"
-            required
-            maxlength={monthlyLetterSubjectMaxLength}
-            aria-describedby="target-month-hint"
-            readonly={pendingAction === "save-templates"}
-            bind:value={templatesDraft.standardSubject}
-          />
-        </label>
-        <label class="profile-field">
-          デフォルト文
-          <textarea
-            name="defaultBody"
-            rows="5"
-            required
-            maxlength={monthlyLetterMaxLength}
-            aria-describedby="target-month-hint letter-fallback"
-            readonly={pendingAction === "save-templates"}
-            bind:value={templatesDraft.defaultBody}></textarea>
-        </label>
+        <MonthlyLetterTemplateField
+          label="件名（未申請者向け）"
+          name="requiredSubject"
+          required
+          maxLength={monthlyLetterSubjectMaxLength}
+          describedBy="template-variables-hint"
+          readonly={pendingAction === "save-templates"}
+          bind:value={templatesDraft.requiredSubject}
+        />
+        <MonthlyLetterTemplateField
+          label="件名（提出済み・承認済み・精算対象なし）"
+          name="standardSubject"
+          required
+          maxLength={monthlyLetterSubjectMaxLength}
+          describedBy="template-variables-hint"
+          readonly={pendingAction === "save-templates"}
+          bind:value={templatesDraft.standardSubject}
+        />
+        <MonthlyLetterTemplateField
+          label="デフォルト文"
+          name="defaultBody"
+          rows={5}
+          required
+          maxLength={monthlyLetterMaxLength}
+          describedBy="template-variables-hint letter-fallback"
+          readonly={pendingAction === "save-templates"}
+          bind:value={templatesDraft.defaultBody}
+        />
         <ActionSubmit
           actionName="save-templates"
           {pendingAction}
@@ -280,6 +282,10 @@
     >
       <input type="hidden" name="surveyMonth" value={surveyDraft.sendMonth} />
       <input type="hidden" name="surveyVersion" value={surveyDraft.version} />
+      <p class="form-hint survey-markdown-hint">
+        質問文と補足に <code>[資料を見る](https://example.com)</code>
+        と入力すると、文字にリンクを付けられます。
+      </p>
       {#each surveyDraft.questions as question, index (question)}
         <fieldset
           class="survey-question"
@@ -304,6 +310,13 @@
             </select>
           </label>
           <label class="profile-field">
+            <span>必須・任意</span>
+            <select name="questionRequired" bind:value={question.required}>
+              <option value={false}>任意</option>
+              <option value={true}>必須</option>
+            </select>
+          </label>
+          <label class="profile-field survey-field-wide">
             <span>補足（任意）</span>
             <input
               name="questionHint"
@@ -338,6 +351,31 @@
           {/if}
         </fieldset>
       {/each}
+      <fieldset
+        class="survey-question"
+        disabled={pendingAction === "save-survey"}
+      >
+        <legend>提携案件への参画希望</legend>
+        <label class="profile-field survey-field-wide">
+          <span>質問文</span>
+          <input
+            name="partnerQuestionLabel"
+            required
+            maxlength={surveyQuestionMaxLength}
+            bind:value={surveyDraft.partnerQuestion.label}
+          />
+        </label>
+        <label class="profile-field">
+          <span>必須・任意</span>
+          <select
+            name="partnerQuestionRequired"
+            bind:value={surveyDraft.partnerQuestion.required}
+          >
+            <option value={false}>任意</option>
+            <option value={true}>必須</option>
+          </select>
+        </label>
+      </fieldset>
       <div class="survey-actions">
         <button
           type="button"
@@ -348,6 +386,7 @@
               hint: "",
               format: "text",
               optionsText: "",
+              required: false,
             })}
           disabled={pendingAction !== null ||
             surveyDraft.questions.length >= surveyQuestionLimit}
@@ -374,11 +413,19 @@
   <ol class="survey-question-list">
     {#each surveyDraft.questions as question (question)}
       <li>
-        {question.label || "（質問文を入力）"}
-        <small class="form-optional"
-          >{surveyQuestionFormats[question.format]}・任意</small
+        <InlineMarkdown
+          parts={markdownInline(question.label || "（質問文を入力）")}
+        />
+        <small class={question.required ? "form-required" : "form-optional"}
+          >{surveyQuestionFormats[question.format]}・{question.required
+            ? "必須"
+            : "任意"}</small
         >
-        {#if question.hint}<p class="form-hint">{question.hint}</p>{/if}
+        {#if question.hint}
+          <p class="form-hint">
+            <InlineMarkdown parts={markdownInline(question.hint)} />
+          </p>
+        {/if}
         {#if question.format !== "text"}
           <ul>
             {#each readSurveyOptions(question.optionsText) as option, index (index)}
@@ -389,12 +436,24 @@
       </li>
     {/each}
     <li>
-      {partnerInterestQuestion}
-      <small class="form-required">必須</small>
+      <InlineMarkdown
+        parts={markdownInline(
+          surveyDraft.partnerQuestion.label || "（質問文を入力）",
+        )}
+      />
+      <small
+        class={surveyDraft.partnerQuestion.required
+          ? "form-required"
+          : "form-optional"}
+        >単一選択・{surveyDraft.partnerQuestion.required
+          ? "必須"
+          : "任意"}</small
+      >
       <ul>
         {#each partnerInterestOptions as option (option.value)}
           <li>{option.label}</li>
         {/each}
+        {#if !surveyDraft.partnerQuestion.required}<li>未回答</li>{/if}
       </ul>
     </li>
   </ol>
@@ -413,6 +472,16 @@
     display: grid;
     gap: 1rem;
     min-width: 0;
+  }
+  .letter-editor form {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .letter-editor form p {
+    margin: 0;
+  }
+  .letter-editor form :global(button[type="submit"]) {
+    justify-self: start;
   }
   .letter-layout .letter-panel {
     margin-bottom: 0;
@@ -465,6 +534,10 @@
     display: grid;
     gap: 1rem;
     padding: 0 1rem 1rem;
+  }
+  .survey-markdown-hint {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
   .survey-question {
     min-width: 0;
@@ -524,7 +597,7 @@
   }
   @media (min-width: 640px) {
     .survey-question {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 639px) {

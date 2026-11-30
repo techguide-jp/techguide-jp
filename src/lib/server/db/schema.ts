@@ -17,7 +17,7 @@ import { sql } from "drizzle-orm";
 import type { PaymentNoticeDocument } from "$lib/server/notices/noticeTypes";
 import type {
   WorkerSurveyAnswer,
-  WorkerSurveyQuestion,
+  WorkerSurveyDefinitionQuestion,
 } from "$lib/workerPreferences";
 
 export const changeRequestType = pgEnum("work_log_change_request_type", [
@@ -658,7 +658,9 @@ export const monthlyWorkerSurveys = pgTable(
   "monthly_worker_surveys",
   {
     sendMonth: text("send_month").primaryKey(),
-    questions: jsonb("questions").$type<WorkerSurveyQuestion[]>().notNull(),
+    questions: jsonb("questions")
+      .$type<WorkerSurveyDefinitionQuestion[]>()
+      .notNull(),
     version: integer("version").notNull().default(1),
     updatedBy: text("updated_by").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
