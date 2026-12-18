@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { adminViewHref } from "$lib/adminViewHref";
   import { enhance } from "$app/forms";
   import type { SubmitFunction } from "$app/forms";
@@ -30,6 +31,10 @@
   const isPaid = $derived(payment.status === "paid");
 
   let showRevertConfirm = $state(false);
+  let interactive = $state(false);
+  onMount(() => {
+    interactive = true;
+  });
 
   const enhanceRevert: SubmitFunction = (input) => {
     const handleResult = enhanceAction("revert-payment")(input);
@@ -96,6 +101,7 @@
           <button
             type="button"
             class="button danger"
+            disabled={!interactive}
             onclick={() => (showRevertConfirm = true)}
           >
             未処理に戻す

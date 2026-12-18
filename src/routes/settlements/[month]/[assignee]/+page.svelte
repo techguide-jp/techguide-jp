@@ -27,7 +27,7 @@
 
   let { data, form }: PageProps = $props();
   let pendingAction = $state<string | null>(null);
-  let dismissedPreferencesResult = $state.raw<ActionData | null>(null);
+  let dismissedPreferencesPrompt = $state<string | null>(null);
   let surveyLink = $state<HTMLElement>();
 
   const snapshotTaxExcludedYen = (snapshot: unknown): number | null => {
@@ -109,10 +109,18 @@
       ? data.preferences
       : null,
   );
-  // 自動表示は申請直後の未回答者に絞り、回答保存に失敗したときは入力を保持する。
+  const preferencesPromptKey = $derived(
+    JSON.stringify([
+      data.month,
+      data.assignee,
+      submission?.submittedAt ?? null,
+      data.preferences?.surveyVersion ?? null,
+    ]),
+  );
+  // 自動表示は申請直後の未回答者に絞り、同じ申請で閉じた回答欄の状態を保持する。
   const showPreferencesPrompt = $derived(
     canSubmitWork &&
-      formResult !== dismissedPreferencesResult &&
+      preferencesPromptKey !== dismissedPreferencesPrompt &&
       ((unansweredSurvey &&
         formResult &&
         "showPreferencesPrompt" in formResult &&
@@ -255,7 +263,7 @@
     preferences={data.preferences}
     result={form}
     close={() => {
-      dismissedPreferencesResult = form ?? null;
+      dismissedPreferencesPrompt = preferencesPromptKey;
       surveyLink?.focus();
     }}
   />

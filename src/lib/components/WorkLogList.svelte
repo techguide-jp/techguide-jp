@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import {
     formatDateTime,
     formatIssueName,
@@ -28,6 +29,10 @@
     openEditDialog: (session: WorkSession) => void;
     openExcludeDialog: (session: WorkSession) => void;
   } = $props();
+  let interactive = $state(false);
+  onMount(() => {
+    interactive = true;
+  });
   const sorted = $derived([...sessions].sort(byUpdatedAtDescending));
   // 時刻修正の承認と月次の確定は別段階。再申請が取り消されても、反映済みの承認は残る。
   const approvedSessionIds = $derived(
@@ -98,7 +103,7 @@
                   <button
                     class="button secondary"
                     type="button"
-                    disabled={Boolean(projectFetchError)}
+                    disabled={!interactive || Boolean(projectFetchError)}
                     onclick={() => openEditDialog(session)}
                   >
                     修正
@@ -106,7 +111,7 @@
                   <button
                     class="button danger ghost"
                     type="button"
-                    disabled={Boolean(projectFetchError)}
+                    disabled={!interactive || Boolean(projectFetchError)}
                     onclick={() => openExcludeDialog(session)}
                   >
                     除外

@@ -37,6 +37,11 @@
 
   $effect(() => {
     if (!dialog) return;
+    // 初期化前に標準のdialog動作で閉じた場合も、その操作を保持する。
+    if (!dialog.open) {
+      close();
+      return;
+    }
     // JSなしでも確認・保存できるopen表示を、初期化後は背景を操作できないモーダルへ切り替える。
     dialog.close();
     dialog.showModal();
