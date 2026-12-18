@@ -1,6 +1,6 @@
 <script lang="ts">
   import { applyAction, enhance } from "$app/forms";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
 
   let { adminLogin, targetLogin }: { adminLogin: string; targetLogin: string } =

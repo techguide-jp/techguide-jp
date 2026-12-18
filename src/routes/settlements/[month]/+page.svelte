@@ -2,7 +2,7 @@
   import { adminViewHref } from "$lib/adminViewHref";
   import { enhance } from "$app/forms";
   import { replaceState } from "$app/navigation";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import type { ActionData, PageProps } from "./$types";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import CompletionRegistrationModal from "$lib/components/CompletionRegistrationModal.svelte";

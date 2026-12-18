@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import InlineMarkdown from "$lib/components/InlineMarkdown.svelte";
   import MonthlyLetterTemplateField from "$lib/components/MonthlyLetterTemplateField.svelte";

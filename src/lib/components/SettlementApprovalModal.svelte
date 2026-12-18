@@ -2,7 +2,7 @@
   import { adminViewHref } from "$lib/adminViewHref";
   import TimedRewardDetail from "$lib/components/TimedRewardDetail.svelte";
   import { enhance } from "$app/forms";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import {
     formatDateTime,

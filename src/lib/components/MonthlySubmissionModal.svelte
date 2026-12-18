@@ -2,7 +2,7 @@
   import { enhance } from "$app/forms";
   import { replaceState } from "$app/navigation";
   import { page } from "$app/state";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import MonthlyFeedbackFields from "$lib/components/MonthlyFeedbackFields.svelte";
   import type { MonthlyFeedbackInput } from "$lib/monthlyFeedback";

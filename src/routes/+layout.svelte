@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { browser, dev } from "$app/env";
+  import { inject, pageview } from "@vercel/analytics";
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import type { LayoutProps } from "./$types";
@@ -11,6 +13,23 @@
     label: string;
     href?: string;
   };
+
+  if (browser) {
+    inject(
+      {
+        mode: dev ? "development" : "production",
+        basePath: import.meta.env.VITE_VERCEL_OBSERVABILITY_BASEPATH,
+        disableAutoTrack: true,
+        framework: "sveltekit",
+      },
+      import.meta.env.VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG,
+    );
+  }
+
+  $effect(() => {
+    if (page.route.id)
+      pageview({ route: page.route.id, path: page.url.pathname });
+  });
 
   let { data, children }: LayoutProps = $props();
   onMount(watchDeploymentAfterReload);
