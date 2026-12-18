@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import CompletionBackfillPicker from "$lib/components/CompletionBackfillPicker.svelte";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import { currentJstMonth } from "$lib/month";

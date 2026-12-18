@@ -1,4 +1,4 @@
-import { dev } from "$app/environment";
+import { dev } from "$app/env";
 import { env, requireEnv } from "$lib/server/env";
 import type { SessionUser } from "./session";
 import {

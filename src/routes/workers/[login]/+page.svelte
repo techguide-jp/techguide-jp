@@ -1,7 +1,7 @@
 <script lang="ts">
   import { adminViewHref } from "$lib/adminViewHref";
   import { enhance } from "$app/forms";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import type { ActionData, PageProps } from "./$types";
   import WorkerPreferencesPanel from "$lib/components/WorkerPreferencesPanel.svelte";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";

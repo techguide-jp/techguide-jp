@@ -1,11 +1,11 @@
-import { dev } from "$app/environment";
-import { env as privateEnv } from "$env/dynamic/private";
-import { env as publicEnv } from "$env/dynamic/public";
+import { dev } from "$app/env";
+import * as privateEnv from "$app/env/private";
+import * as publicEnv from "$app/env/public";
 
 const normalize = (value: string | undefined): string | undefined =>
   value && value.trim().length > 0 ? value.trim() : undefined;
 
-const optional = (name: string): string | undefined => {
+const optional = (name: keyof typeof privateEnv): string | undefined => {
   const value = privateEnv[name];
   return value && value.trim().length > 0 ? value.trim() : undefined;
 };
@@ -13,7 +13,7 @@ const optional = (name: string): string | undefined => {
 const optionalPublic = (name: keyof typeof publicEnv): string | undefined =>
   normalize(publicEnv[name]);
 
-const loginSet = (name: string): Set<string> => {
+const loginSet = (name: keyof typeof privateEnv): Set<string> => {
   return new Set(
     (optional(name) ?? "")
       .split(",")

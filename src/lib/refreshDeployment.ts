@@ -1,5 +1,4 @@
-import { version } from "$app/environment";
-import { assets } from "$app/paths";
+import { version } from "$app/env";
 
 const refreshAttemptKey = "techguide:deployment-refresh";
 
@@ -8,7 +7,7 @@ const refreshDeploymentAfterReload = async (
 ): Promise<void> => {
   try {
     // バージョンの確認だけは旧デプロイのCookieを送らず、本番URLの最新版を参照する。
-    const response = await fetch(`${assets}/_app/version.json`, {
+    const response = await fetch("/_app/version.json", {
       cache: "no-store",
       credentials: "omit",
       signal,

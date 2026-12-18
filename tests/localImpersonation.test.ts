@@ -17,7 +17,7 @@ import { handle } from "../src/hooks.server";
 import { actions, load } from "../src/routes/dev/impersonation/+page.server";
 
 const runtime = vi.hoisted(() => ({ dev: true }));
-vi.mock("$app/environment", () => ({
+vi.mock("$app/env", () => ({
   get dev() {
     return runtime.dev;
   },
@@ -67,6 +67,7 @@ const eventFor = (
     method?: string;
     url?: string;
     sessionId?: string;
+    formData?: FormData;
   } = {},
 ): RequestEvent => {
   const url = new URL(options.url ?? "http://localhost:5177/dev/impersonation");
@@ -76,6 +77,7 @@ const eventFor = (
     url,
     request: new Request(url, {
       method: options.method ?? "GET",
+      body: options.formData,
       headers: { origin: url.origin },
     }),
     cookies: {
@@ -278,15 +280,10 @@ describe("切り替え・復帰の直接POST", () => {
   );
 
   it("開始時に署名Cookieと元の管理者の監査記録を保存する", async () => {
-    const event = eventFor({ method: "POST" });
-    event.locals.authenticatedUser = admin;
     const form = new FormData();
     form.set("login", "worker");
-    event.request = new Request(event.url, {
-      method: "POST",
-      body: form,
-      headers: { origin: event.url.origin },
-    });
+    const event = eventFor({ method: "POST", formData: form });
+    event.locals.authenticatedUser = admin;
     await expect(actions.start!(event)).rejects.toMatchObject({
       status: 303,
       location: "/work",
@@ -304,7 +301,7 @@ describe("切り替え・復帰の直接POST", () => {
       }),
     );
     expect(
-      vi.mocked(event.cookies.set).mock.calls[0][2].maxAge,
+      vi.mocked(event.cookies.set).mock.calls[0][2]?.maxAge,
     ).toBeUndefined();
     expect(createAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -316,15 +313,10 @@ describe("切り替え・復帰の直接POST", () => {
   });
 
   it("存在しない対象への切り替えはCookieを保存しない", async () => {
-    const event = eventFor({ method: "POST" });
-    event.locals.authenticatedUser = admin;
     const form = new FormData();
     form.set("login", "not-registered");
-    event.request = new Request(event.url, {
-      method: "POST",
-      body: form,
-      headers: { origin: event.url.origin },
-    });
+    const event = eventFor({ method: "POST", formData: form });
+    event.locals.authenticatedUser = admin;
     expect(await actions.start!(event)).toMatchObject({ status: 400 });
     expect(event.cookies.set).not.toHaveBeenCalled();
   });

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { adminViewHref } from "$lib/adminViewHref";
   import { enhance } from "$app/forms";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import { formatDate } from "$lib/format";
   import { PAYMENT_COMMENT_MAX_LENGTH } from "$lib/paymentComment";

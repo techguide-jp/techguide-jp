@@ -1,7 +1,7 @@
 <script lang="ts">
   import { adminViewHref } from "$lib/adminViewHref";
   import TimedRewardDetail from "$lib/components/TimedRewardDetail.svelte";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import type { ActionData, PageProps } from "./$types";
   import MonthlyPreferencesModal from "$lib/components/MonthlyPreferencesModal.svelte";
   import MonthlyFeedbackPanel from "$lib/components/MonthlyFeedbackPanel.svelte";

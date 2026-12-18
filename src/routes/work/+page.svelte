@@ -4,7 +4,7 @@
   import WorkIssueList from "$lib/components/WorkIssueList.svelte";
   import WorkLogList from "$lib/components/WorkLogList.svelte";
   import SubmissionNextStep from "$lib/components/SubmissionNextStep.svelte";
-  import type { SubmitFunction } from "@sveltejs/kit";
+  import type { SubmitFunction } from "$app/forms";
   import type { ActionData, PageProps } from "./$types";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import StatusSyncPanel from "$lib/components/StatusSyncPanel.svelte";
