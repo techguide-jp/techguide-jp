@@ -25,7 +25,7 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
     "@sveltejs/adapter-vercel": "^6.3.3",
-    "@sveltejs/kit": "^2.65.2",
+    "@sveltejs/kit": "^3.1.1",
     "@vercel/analytics": "^2.0.1",
     "drizzle-orm": "^0.45.2",
     "html2canvas-pro": "^2.2.3",
