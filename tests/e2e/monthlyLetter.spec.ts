@@ -125,6 +125,11 @@ test("次回のお手紙を管理者が保存でき、他の画面からの上�
   await page.goto("/work/preferences");
   await expect(page).toHaveURL("/workers/worker#preferences-heading");
   await expect(page.getByRole("heading", { name: "現在の希望" })).toBeVisible();
+  await expect(
+    page.getByRole("group", {
+      name: /他社の業務委託案件は、フルタイムでの稼働が条件です。/,
+    }),
+  ).toBeVisible();
 });
 
 test("配信月別のアンケートを編集し、過去と当月の回答を分けて保存できる", async ({

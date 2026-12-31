@@ -12,9 +12,12 @@ export const registerWorkListTests = (): void => {
     const sql = postgres(process.env.DATABASE_URL);
     let newestId = "";
     try {
+      // 月初でも承認時刻が最新になるように、更新日時は実行時刻から遡る。
+      const now = Date.now();
       for (let index = 1; index <= 8; index++) {
+        const updatedAt = new Date(now - (8 - index) * 60_000);
         const [row] =
-          await sql`INSERT INTO work_sessions (repository, issue_number, issue_title, assignee_login, created_by, started_at, ended_at, updated_at) VALUES ('techguide-jp/akademy_fes', 504, ${"ログ" + index}, 'reward-worker', 'reward-worker', ${month + "-01T00:00:00Z"}, ${month + "-01T01:00:00Z"}, ${month + "-" + String(index).padStart(2, "0") + "T00:00:00Z"}) RETURNING id`;
+          await sql`INSERT INTO work_sessions (repository, issue_number, issue_title, assignee_login, created_by, started_at, ended_at, updated_at) VALUES ('techguide-jp/akademy_fes', 504, ${"ログ" + index}, 'reward-worker', 'reward-worker', ${month + "-01T00:00:00Z"}, ${month + "-01T01:00:00Z"}, ${updatedAt}) RETURNING id`;
         newestId = row.id;
       }
     } finally {
