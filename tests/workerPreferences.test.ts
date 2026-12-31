@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addMonths, currentJstMonth } from "$lib/month";
+import { addMonths } from "$lib/month";
+import { latestPublishedSurveyMonth } from "$lib/monthlyLetter";
 import {
   loadPreferencesForViewer,
   updateOwnPreferences,
@@ -14,6 +15,7 @@ import {
   defaultWorkerSurveyQuestions,
   readPreferencesInput,
   surveyMultipleAnswerField,
+  workerSurveyTitle,
   type WorkerPreferencesInput,
   type WorkerSurveyQuestion,
 } from "$lib/workerPreferences";
@@ -23,7 +25,7 @@ vi.mock("$lib/server/workers/workerPreferencesRepository", () => ({
   getWorkerSurveyProfile: vi.fn(),
   saveWorkerPreferences: vi.fn(),
 }));
-const month = currentJstMonth();
+const month = latestPublishedSurveyMonth();
 const viewer = { login: "worker", isAdmin: false };
 const input: WorkerPreferencesInput = {
   month,
@@ -41,6 +43,39 @@ beforeEach(() => {
 });
 
 describe("月次アンケート", () => {
+  it("配信月1日の午前3時に設問を公開し、回答の保存を受け付ける", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const january = { ...input, month: "2027-01" };
+      vi.setSystemTime(new Date("2027-01-01T02:59:59.999+09:00"));
+      expect(workerSurveyTitle(latestPublishedSurveyMonth())).toBe(
+        "2026年12月のアンケート",
+      );
+      expect(
+        await loadPreferencesForViewer("worker", viewer, january.month),
+      ).toBeNull();
+      expect(
+        await updateOwnPreferences("worker", "worker", january),
+      ).toMatchObject({ ok: false });
+      expect(getMonthlyWorkerSurvey).not.toHaveBeenCalled();
+      expect(saveWorkerPreferences).not.toHaveBeenCalled();
+
+      vi.setSystemTime(new Date("2027-01-01T03:00:00+09:00"));
+      expect(workerSurveyTitle(latestPublishedSurveyMonth())).toBe(
+        "今月のアンケート",
+      );
+      expect(
+        await loadPreferencesForViewer("worker", viewer, january.month),
+      ).toMatchObject({ month: january.month });
+      expect(await updateOwnPreferences("worker", "worker", january)).toEqual({
+        ok: true,
+      });
+      expect(saveWorkerPreferences).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("未設定の月は初期の3問を表示し、未回答の参画意向は空欄にする", async () => {
     expect(await loadPreferencesForViewer("worker", viewer, month)).toEqual({
       month,

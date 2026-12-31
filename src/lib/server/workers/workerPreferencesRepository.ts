@@ -5,7 +5,7 @@ import {
   monthlyWorkerSurveys,
   workerProfiles,
 } from "$lib/server/db/schema";
-import { currentJstMonth } from "$lib/month";
+import { latestPublishedSurveyMonth } from "$lib/monthlyLetter";
 import type {
   WorkerPreferencesInput,
   WorkerSurveyAnswer,
@@ -90,7 +90,7 @@ export const saveWorkerPreferences = async (
     const updatedAt = new Date();
     // 過去の回答を編集しても、次回に引き継ぐ現在の参画希望は変えない。
     const currentInterest =
-      input.month === currentJstMonth(updatedAt)
+      input.month === latestPublishedSurveyMonth(updatedAt)
         ? { partnerInterest: input.partnerInterest || null }
         : {};
     const [saved] = await tx

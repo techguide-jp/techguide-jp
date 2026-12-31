@@ -5,16 +5,16 @@ export const monthlyLetterMaxLength = 4000;
 export const monthlyLetterSubjectMaxLength = 200;
 export const monthlyLetterCutoffHour = 3;
 
-export const monthlyLetterEditPeriod = (now = new Date()) => {
-  // 本文の月替わりだけを日本時間の1日午前3時にずらす。設問は午前0時に確定する。
-  const settlementMonth = currentJstMonth(
+// 配信月の1日午前3時（日本時間）までは本文と設問を編集でき、回答は前月分まで。
+export const latestPublishedSurveyMonth = (now = new Date()) =>
+  currentJstMonth(
     new Date(now.getTime() - monthlyLetterCutoffHour * 60 * 60 * 1000),
   );
-  return {
-    settlementMonth,
-    sendMonth: addMonths(settlementMonth, 1),
-    surveyMonth: addMonths(currentJstMonth(now), 1),
-  };
+
+export const monthlyLetterEditPeriod = (now = new Date()) => {
+  const settlementMonth = latestPublishedSurveyMonth(now);
+  const sendMonth = addMonths(settlementMonth, 1);
+  return { settlementMonth, sendMonth, surveyMonth: sendMonth };
 };
 
 export const monthlyLetterSubmissionStatuses = [

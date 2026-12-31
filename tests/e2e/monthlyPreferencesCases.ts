@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { currentJstMonth } from "../../src/lib/month";
-import { defaultWorkerSurveyQuestions } from "../../src/lib/workerPreferences";
+import { latestPublishedSurveyMonth } from "../../src/lib/monthlyLetter";
+import {
+  defaultWorkerSurveyQuestions,
+  workerSurveyTitle,
+} from "../../src/lib/workerPreferences";
 import { feedbackQuestions } from "../../src/lib/monthlyFeedback";
 import { assignCompletedIssueMonth } from "./completionMonthCases";
 
@@ -18,9 +22,15 @@ const withDb = async (
 };
 const detail = () => `/settlements/${currentJstMonth()}/tashua314`;
 const modal = (page: Page) =>
-  page.getByRole("dialog", { name: "今月のアンケート", exact: true });
+  page.getByRole("dialog", {
+    name: workerSurveyTitle(latestPublishedSurveyMonth()),
+    exact: true,
+  });
 const surveyLink = (page: Page) =>
-  page.getByRole("link", { name: "今月のアンケートに回答する", exact: true });
+  page.getByRole("link", {
+    name: workerSurveyTitle(latestPublishedSurveyMonth()) + "に回答する",
+    exact: true,
+  });
 const questions = defaultWorkerSurveyQuestions.map((question, index) => ({
   ...question,
   hint:
@@ -31,7 +41,7 @@ const prepare = async (page: Page) => {
   await assignCompletedIssueMonth(page, currentJstMonth());
   await withDb(async (sql) => {
     await sql`INSERT INTO worker_profiles (login, display_name, availability_note, self_assignment_note, partner_interest, partner_conditions) VALUES ('tashua314', '作業者', '平日夜に週5時間', '設計から取り組みたい', 'interested', 'リモート中心') ON CONFLICT (login) DO UPDATE SET availability_note = excluded.availability_note, self_assignment_note = excluded.self_assignment_note, partner_interest = excluded.partner_interest, partner_conditions = excluded.partner_conditions`;
-    await sql`INSERT INTO monthly_worker_surveys (send_month, questions, updated_by) VALUES (${currentJstMonth()}, ${sql.json(questions)}, 'tashua314')`;
+    await sql`INSERT INTO monthly_worker_surveys (send_month, questions, updated_by) VALUES (${latestPublishedSurveyMonth()}, ${sql.json(questions)}, 'tashua314')`;
   });
   await page.goto(detail());
   await page.waitForLoadState("networkidle");
@@ -42,7 +52,7 @@ const recordSurveyAnswer = async (answer: string) => {
       ...question,
       answer: index === 0 ? answer : "",
     }));
-    await sql`INSERT INTO monthly_worker_survey_responses (worker_login, send_month, responses, survey_version) VALUES ('tashua314', ${currentJstMonth()}, ${sql.json(responses)}, 1)`;
+    await sql`INSERT INTO monthly_worker_survey_responses (worker_login, send_month, responses, survey_version) VALUES ('tashua314', ${latestPublishedSurveyMonth()}, ${sql.json(responses)}, 1)`;
     await sql`UPDATE worker_profiles SET preferences_version = preferences_version + 1 WHERE login = 'tashua314'`;
   });
 };
@@ -147,7 +157,7 @@ export const registerMonthlyPreferencesTests = (): void => {
       ).toHaveValue("");
       await withDb(async (sql) => {
         const [profile] =
-          await sql`SELECT responses->0->>'answer' AS values_note, availability_note, self_assignment_note, partner_conditions, partner_interest, preferences_version FROM worker_profiles JOIN monthly_worker_survey_responses ON worker_login = login WHERE login = 'tashua314' AND send_month = ${currentJstMonth()}`;
+          await sql`SELECT responses->0->>'answer' AS values_note, availability_note, self_assignment_note, partner_conditions, partner_interest, preferences_version FROM worker_profiles JOIN monthly_worker_survey_responses ON worker_login = login WHERE login = 'tashua314' AND send_month = ${latestPublishedSurveyMonth()}`;
         expect(profile).toMatchObject({
           values_note: "小さな約束を守る",
           availability_note: "平日夜に週5時間",
@@ -212,12 +222,12 @@ export const registerMonthlyPreferencesTests = (): void => {
           await sql`SELECT preferences_version FROM worker_profiles WHERE login = 'tashua314'`;
         expect(profile.preferences_version).toBe(0);
         expect(
-          await sql`SELECT 1 FROM monthly_worker_survey_responses WHERE worker_login = 'tashua314' AND send_month = ${currentJstMonth()}`,
+          await sql`SELECT 1 FROM monthly_worker_survey_responses WHERE worker_login = 'tashua314' AND send_month = ${latestPublishedSurveyMonth()}`,
         ).toHaveLength(0);
       });
       await surveyLink(page).click();
       await expect(page).toHaveURL(
-        `/workers/tashua314?surveyMonth=${currentJstMonth()}#preferences-heading`,
+        `/workers/tashua314?surveyMonth=${latestPublishedSurveyMonth()}#preferences-heading`,
       );
       await expect(
         page.getByLabel(defaultWorkerSurveyQuestions[0].label),
@@ -251,7 +261,7 @@ export const registerMonthlyPreferencesTests = (): void => {
           await sql`SELECT * FROM monthly_work_submissions WHERE assignee_login = 'tashua314'`,
         ).toHaveLength(1);
         const [profile] =
-          await sql`SELECT responses->0->>'answer' AS values_note FROM monthly_worker_survey_responses WHERE worker_login = 'tashua314' AND send_month = ${currentJstMonth()}`;
+          await sql`SELECT responses->0->>'answer' AS values_note FROM monthly_worker_survey_responses WHERE worker_login = 'tashua314' AND send_month = ${latestPublishedSurveyMonth()}`;
         expect(profile.values_note).toBe("別画面の最新値");
       });
     });
