@@ -260,17 +260,27 @@
     {#if data.notificationContact}
       <p><strong>{data.notificationContact.email}</strong></p>
       <p class="muted">
-        GitHub の認証済みプライマリメールから同期・ 最終同期: {formatDateTime(
-          data.notificationContact.syncedAt,
-        )}
+        {#if data.notificationContact.source === "github"}
+          GitHub の認証済みプライマリメールから同期・ 最終同期: {formatDateTime(
+            data.notificationContact.syncedAt,
+          )}
+        {:else}
+          管理者が登録した通知先です。登録日時 {formatDateTime(
+            data.notificationContact.syncedAt,
+          )}
+        {/if}
       </p>
     {:else}
       <p class="notice">通知先はまだ同期されていません。</p>
     {/if}
     <p class="muted">
-      GitHub 側でメールアドレスを変更した場合は、{canEditSelf
-        ? "一度ログアウトして再ログインすると更新されます。"
-        : "ワーカー本人が一度ログアウトして再ログインすると更新されます。"}
+      {#if data.notificationContact && data.notificationContact.source !== "github"}
+        次回のGitHubログイン時に、認証済みのプライマリメールアドレスと同期します。
+      {:else}
+        GitHub 側でメールアドレスを変更した場合は、{canEditSelf
+          ? "一度ログアウトして再ログインすると更新されます。"
+          : "ワーカー本人が一度ログアウトして再ログインすると更新されます。"}
+      {/if}
     </p>
   </section>
 {/if}
