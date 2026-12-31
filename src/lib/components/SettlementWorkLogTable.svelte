@@ -47,7 +47,7 @@
 
 {#snippet logTable(logs: typeof settledWorkLogs)}
   <div class="table-wrap">
-    <table class="log-table">
+    <table class="adaptive-table log-table settlement-log">
       <thead>
         <tr>
           <th>Project</th>
@@ -63,21 +63,25 @@
       <tbody>
         {#each logs as log (`${log.session.id}-${log.line.issue.repository}#${log.line.issue.number}`)}
           <tr>
-            <td>{formatProjectName(log.line.issue.repository)}</td>
-            <td>
+            <td data-label="プロジェクト"
+              >{formatProjectName(log.line.issue.repository)}</td
+            >
+            <td data-label="案件">
               <a href={log.line.issue.url} target="_blank" rel="noreferrer">
                 {formatIssueName(log.line.issue.number, log.line.issue.title)}
               </a>
             </td>
-            <td>{formatDateTime(log.session.updatedAt)}</td>
-            <td>{formatDateTime(log.session.startedAt)}</td>
-            <td
+            <td data-label="更新">{formatDateTime(log.session.updatedAt)}</td>
+            <td data-label="開始">{formatDateTime(log.session.startedAt)}</td>
+            <td data-label="終了"
               >{log.session.endedAt
                 ? formatDateTime(log.session.endedAt)
                 : "計測中"}</td
             >
-            <td>{log.session.endedAt ? `${log.workMinutes}分` : "-"}</td>
-            <td>
+            <td data-label="稼働"
+              >{log.session.endedAt ? `${log.workMinutes}分` : "-"}</td
+            >
+            <td data-label="扱い">
               <span
                 class={`status-badge ${log.line.issue.rewardMode === "ハイブリッド" ? "complete" : "reference"}`}
               >
@@ -86,7 +90,7 @@
                   : "参考"}
               </span>
             </td>
-            <td>{log.source}</td>
+            <td data-label="由来">{log.source}</td>
           </tr>
         {/each}
       </tbody>

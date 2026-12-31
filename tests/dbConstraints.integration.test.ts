@@ -25,6 +25,7 @@ import {
   supplementalPayments,
   workLogChangeRequests,
   workerPayoutAccounts,
+  workerCollaborations,
   workerProfiles,
   workSessions,
 } from "../src/lib/server/db/schema";
@@ -136,6 +137,7 @@ beforeEach(async () => {
   await db.delete(workerPayoutAccounts);
   await db.delete(monthlyWorkerSurveys);
   await db.delete(monthlyWorkerSurveyResponses);
+  await db.delete(workerCollaborations);
   await db.delete(workerProfiles);
 });
 

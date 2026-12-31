@@ -1,0 +1,167 @@
+/* 表の見出し、案件名、操作を同じDOMで維持する。 */
+.adaptive-table td {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.adaptive-table td a {
+  overflow-wrap: anywhere;
+}
+.work-table tr td:nth-child(2) a {
+  font-weight: 650;
+}
+.work-table .terms {
+  display: block;
+  margin-top: 0.4rem;
+  line-height: 1.6;
+}
+.work-table td,
+.work-table th {
+  padding: 0.65rem 0.48rem;
+}
+.work-table td:nth-child(3) {
+  width: 7rem;
+}
+.work-table td:nth-child(2) {
+  min-width: 12rem;
+}
+.work-table th {
+  white-space: normal;
+}
+.work-table td.reward-amount,
+.month-table td:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.work-table .row-actions {
+  min-width: 7.75rem;
+}
+.work-table .row-actions button {
+  width: 100%;
+}
+.adaptive-table :is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid #00786f;
+  outline-offset: 2px;
+}
+@media screen and (max-width: 70rem) {
+  .adaptive-table,
+  .adaptive-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .adaptive-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .adaptive-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem 1rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.55rem;
+    padding: 1rem;
+    margin: 0.8rem 0;
+    background: white;
+  }
+  .adaptive-table tbody tr td[data-label] {
+    display: block;
+    border: 0;
+    padding: 0;
+    line-height: 1.5;
+    min-width: 0;
+    white-space: normal;
+    text-align: left;
+    grid-column: 1/-1;
+  }
+  .adaptive-table td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.8rem;
+    color: #475569;
+    font-weight: 500;
+    margin-bottom: 0.18rem;
+  }
+  .adaptive-table td:last-child .button,
+  .adaptive-table td:last-child button {
+    min-height: 44px;
+  }
+  .adaptive-table:is(.completion-table, .assignee-supplemental)
+    tbody
+    tr
+    td[data-label]:nth-child(n + 2):nth-child(-n + 5),
+  .adaptive-table.work-table
+    tr
+    td[data-label]:nth-child(n + 3):nth-child(-n + 8),
+  .adaptive-table.month-table
+    tr
+    td[data-label]:nth-child(n + 2):nth-child(-n + 9),
+  .adaptive-table.detail-table
+    tr
+    td[data-label]:nth-child(n + 3):nth-child(-n + 6),
+  .adaptive-table.supplemental-table
+    tr
+    td[data-label]:nth-child(n + 4):nth-child(-n + 7) {
+    grid-column: auto;
+  }
+  .adaptive-table.work-table tr td:first-child {
+    font-size: 0.8rem;
+    color: #475569;
+  }
+  .adaptive-table.work-table tr td:first-child::before {
+    display: none;
+  }
+  .adaptive-table.work-table tr td:nth-child(2) {
+    font-size: 1rem;
+    line-height: 1.55;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .adaptive-table.work-table tr td:nth-child(9) {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+  }
+  .work-table .row-actions {
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+  }
+  .work-table .row-actions form:first-child,
+  .work-table .row-actions > :last-child:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .adaptive-table:is(.work-log, .settlement-log, .unsettled-log)
+    tbody
+    tr
+    td[data-label]:nth-child(n + 3):not(:last-child),
+  .adaptive-table.settlement-log tbody tr td[data-label]:last-child {
+    grid-column: auto;
+  }
+  .work-log .row-actions button {
+    flex: 1;
+  }
+  .work-table .row-actions button {
+    min-width: 0;
+    white-space: normal;
+    padding-inline: 0.4rem;
+    height: 100%;
+  }
+  .month-table tr > td:first-child a,
+  .month-table tr > td:nth-child(5) {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .month-table tr > td:first-child,
+  .request-table td:first-child {
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .adaptive-table td input {
+    max-width: 100%;
+  }
+}

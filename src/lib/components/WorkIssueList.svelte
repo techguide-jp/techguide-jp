@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { missingRewardTerms } from "$lib/rewardReadiness";
   import { enhance } from "$app/forms";
   import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
@@ -52,19 +53,20 @@
     const report = activeCompletionByIssue.get(key);
     if (report?.eligibilityConfirmedAt) return "Issue完了確認済み";
     if (report) return "完了報告済み・Issue完了待ち";
+    if (missingRewardTerms(issue).length) return "報酬確認待ち";
     return canStartIssue(issue) ? "待機" : "完了確認待ち";
   };
 </script>
 
 {#snippet issueTable(rows: Issue[])}
   <div class="table-wrap">
-    <table>
+    <table class="adaptive-table work-table">
       <thead>
         <tr>
           <th>Project</th>
           <th>Issue</th>
           <th>更新日時</th>
-          <th>Status</th>
+          <th>進捗</th>
           <th class="reward-mode">報酬方式</th>
           <th class="reward-amount">固定報酬（税抜）</th>
           <th class="reward-amount">時給（税抜）</th>
@@ -76,41 +78,50 @@
       <tbody>
         {#each rows as issue (`${issue.repository}#${issue.number}`)}
           {@const key = `${issue.repository}#${issue.number}`}
-          {@const canStart = canStartIssue(issue)}
+          {@const missing = missingRewardTerms(issue)}
+          {@const canStart = canStartIssue(issue) && !missing.length}
           <tr>
-            <td>{formatProjectName(issue.repository)}</td>
-            <td>
+            <td data-label="プロジェクト"
+              >{formatProjectName(issue.repository)}</td
+            >
+            <td data-label="">
               <a href={workIssueHref(issue.repository, issue.number)}>
                 {formatIssueName(issue.number, issue.title)}
               </a>
+              {#if missing.length && !isIssueCompleted(issue)}<small
+                  class="bad terms"
+                  >{missing.join("・")}を運営にご確認ください。</small
+                >{/if}
             </td>
-            <td>{formatDateTime(issue.updatedAt ?? null)}</td>
-            <td
+            <td data-label="更新">{formatDateTime(issue.updatedAt ?? null)}</td>
+            <td data-label="進捗"
               ><span class="status-badge neutral"
                 >{issue.status ?? "未設定"}</span
               ></td
             >
-            <td class="reward-mode">{issue.rewardMode ?? "未設定"}</td>
-            <td class="reward-amount">
+            <td data-label="報酬方式" class="reward-mode"
+              >{issue.rewardMode ?? "未設定"}</td
+            >
+            <td data-label="固定（税抜）" class="reward-amount">
               {configuredRewardLabel(issue.fixedRewardYen)}
             </td>
-            <td class="reward-amount">
+            <td data-label="時給（税抜）" class="reward-amount">
               {issue.rewardMode === "固定"
                 ? "対象外"
                 : configuredRewardLabel(issue.hourlyRateYen)}
             </td>
-            <td class="reward-amount">
+            <td data-label="上限（税抜）" class="reward-amount">
               {issue.rewardMode === "固定"
                 ? "対象外"
                 : configuredRewardLabel(issue.extraCapYen)}
             </td>
-            <td class="work-state">
+            <td data-label="計測状況" class="work-state">
               <span
                 class={`status-badge ${isIssueCompleted(issue) ? "complete" : openKeySet.has(key) ? "reference" : canStart && !activeCompletionByIssue.has(key) ? "neutral" : "measuring"}`}
                 >{issueWorkState(issue, key)}</span
               >
             </td>
-            <td>
+            <td data-label="">
               <div class="row-actions">
                 <form
                   method="POST"
@@ -181,8 +192,10 @@
                         actionName={`report-completion-${key}`}
                         {pendingAction}
                         label="完了報告"
+                        variant="secondary"
                         pendingLabel="報告中..."
                         disabled={openKeySet.has(key) ||
+                          missing.length > 0 ||
                           (issue.rewardMode !== "固定" &&
                             issue.rewardMode !== "ハイブリッド") ||
                           issue.fixedRewardYen === null}
@@ -214,19 +227,22 @@
   {#if projectFetchError}
     <p class="muted">Issue一覧を表示できません。</p>
   {:else}
-    <p class="muted reward-guide">
-      現在のProject設定を表示しています。金額はすべて税抜です。追加精算上限は、同じIssueの全期間・全作業者の時間報酬の累計上限です（固定報酬は含みません）。
-      上限を超えた時間報酬は、上限残額までの金額で精算します。
-      未設定の項目は着手前に運営へ確認し、月次の精算額は「自分の精算」で確認してください。
-    </p>
-    {#if settlementRuleV2Enabled}
-      <p class="muted">
-        「完了報告」は、案件の作業と成果物の提出がすべて終わってから行ってください。
+    <details class="guide" open={false}>
+      <summary>報酬と完了報告について</summary>
+      <p class="muted reward-guide">
+        現在のProject設定を表示しています。金額はすべて税抜です。追加精算上限は、同じIssueの全期間・全作業者の時間報酬の累計上限です（固定報酬は含みません）。
+        上限を超えた時間報酬は、上限残額までの金額で精算します。
+        未設定の項目は着手前に運営へ確認し、月次の精算額は「自分の精算」で確認してください。
       </p>
-      <p class="muted">
-        IssueがClosedかつStatusがDoneなら完了報告は不要です。未報告の固定報酬は、管理者が精算月を指定します。
-      </p>
-    {/if}
+      {#if settlementRuleV2Enabled}
+        <p class="muted">
+          「完了報告」は、案件の作業と成果物の提出がすべて終わってから行ってください。
+        </p>
+        <p class="muted">
+          IssueがClosedかつStatusがDoneなら完了報告は不要です。未報告の固定報酬は、管理者が精算月を指定します。
+        </p>
+      {/if}
+    </details>
     {@render issueTable(grouped.visible)}
     {#if grouped.olderCompleted.length}
       <details>
@@ -253,7 +269,7 @@
     min-width: 4rem;
   }
   details {
-    margin-top: 1rem;
+    margin-top: 0.25rem;
   }
   summary {
     cursor: pointer;

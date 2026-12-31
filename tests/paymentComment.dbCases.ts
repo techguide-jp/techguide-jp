@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import { db } from "../src/lib/server/db/client";
-import { monthlyPayments } from "../src/lib/server/db/schema";
+import { monthlyPayments, auditLogs } from "../src/lib/server/db/schema";
 import {
   getPaymentRow,
   upsertPaymentPaid,
   upsertPaymentScheduledDate,
-  upsertPaymentUnpaid,
+  revertPaidVersion,
 } from "../src/lib/server/payments/paymentRepository";
 
 export const registerPaymentCommentDbTests = (): void => {
@@ -29,7 +29,15 @@ export const registerPaymentCommentDbTests = (): void => {
       paidOn: "2026-07-14",
     });
 
-    const reverted = await upsertPaymentUnpaid(key);
+    const cancel = (version: Date) =>
+      revertPaidVersion({
+        ...key,
+        actorLogin: "admin",
+        expectedVersion: version.toISOString(),
+      });
+    expect(await cancel(scheduled.updatedAt)).toBe(true);
+    const reverted = await getPaymentRow(key.month, key.assigneeLogin);
+    if (!reverted) throw Error("missing payment");
     expect(reverted).toMatchObject({
       status: "unpaid",
       paidOn: null,
@@ -45,7 +53,14 @@ export const registerPaymentCommentDbTests = (): void => {
       scheduledDate: "2026-07-20",
     });
 
-    const unpaid = await upsertPaymentUnpaid(key);
+    expect(await cancel(scheduled.updatedAt)).toBe(false);
+    const latest = await getPaymentRow(key.month, key.assigneeLogin);
+    expect(latest?.paymentComment).toBe("新しいコメント");
+    expect(await db.select().from(auditLogs)).toHaveLength(1);
+    if (!latest) throw Error("missing payment");
+    expect(await cancel(latest.updatedAt)).toBe(true);
+    const unpaid = await getPaymentRow(key.month, key.assigneeLogin);
+    if (!unpaid) throw Error("missing payment");
     await upsertPaymentPaid(
       { ...key, paidOn: "2026-07-22", paymentComment: null },
       { expectedUpdatedAt: unpaid.updatedAt },

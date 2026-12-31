@@ -134,6 +134,13 @@
       "when": 1796032190000,
       "tag": "0018_monthly_worker_surveys",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798752245047,
+      "tag": "0019_worker_collaborations",
+      "breakpoints": true
     }
   ]
 }

@@ -49,7 +49,7 @@
 
 {#snippet logTable(rows: WorkSession[])}
   <div class="table-wrap">
-    <table>
+    <table class="adaptive-table work-log">
       <thead>
         <tr>
           <th>Project</th>
@@ -65,8 +65,10 @@
         {#each rows as session (session.id)}
           {@const isMeasuring = !session.endedAt}
           <tr>
-            <td>{formatProjectName(session.repository)}</td>
-            <td>
+            <td data-label="プロジェクト"
+              >{formatProjectName(session.repository)}</td
+            >
+            <td data-label="案件">
               <a
                 href={`https://github.com/${session.repository}/issues/${session.issueNumber}`}
                 target="_blank"
@@ -75,10 +77,12 @@
                 {formatIssueName(session.issueNumber, session.issueTitle)}
               </a>
             </td>
-            <td>{formatDateTime(session.updatedAt)}</td>
-            <td>{formatDateTime(session.startedAt)}</td>
-            <td>{isMeasuring ? "-" : formatDateTime(session.endedAt)}</td>
-            <td>
+            <td data-label="更新">{formatDateTime(session.updatedAt)}</td>
+            <td data-label="開始">{formatDateTime(session.startedAt)}</td>
+            <td data-label="終了"
+              >{isMeasuring ? "-" : formatDateTime(session.endedAt)}</td
+            >
+            <td data-label="状態">
               {#if locks[session.id] === "submitted"}
                 <span class="status-badge complete">確定済み</span>
               {:else if locks[session.id] === "pending"}
@@ -93,7 +97,7 @@
                 <span class="status-badge neutral">記録済み</span>
               {/if}
             </td>
-            <td class="log-actions">
+            <td data-label="" class="log-actions">
               {#if locks[session.id] === "submitted" || isMeasuring}
                 <span class="muted">-</span>
               {:else if locks[session.id] === "pending"}

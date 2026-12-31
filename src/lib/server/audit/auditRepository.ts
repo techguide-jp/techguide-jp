@@ -3,6 +3,7 @@ import { db } from "$lib/server/db/client";
 import { auditLogs, type AuditLog } from "$lib/server/db/schema";
 
 export type AuditAction =
+  | "monthly_payment_reverted"
   | "local_impersonation_started"
   | "local_impersonation_stopped"
   | "monthly_work_submitted"

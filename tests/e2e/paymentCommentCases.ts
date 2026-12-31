@@ -78,7 +78,11 @@ export const registerPaymentCommentTests = (): void => {
       await page
         .getByRole("button", { name: "未処理に戻す", exact: true })
         .click();
-      await expect(page.getByRole("dialog")).toContainText(
+      const confirmation = page.getByRole("dialog");
+      await expect(confirmation).toContainText("2026年8月分");
+      await expect(confirmation).toContainText("2026/09/14");
+      await expect(confirmation).toContainText("6,600");
+      await expect(confirmation).toContainText(
         "支払日と作業者へのコメントは削除されます",
       );
       await page
@@ -112,6 +116,50 @@ export const registerPaymentCommentTests = (): void => {
       await expect(page.locator(".payment-comment")).toHaveText(
         "新しいコメント",
       );
+    });
+
+    test("以前開いた取消確認で同じ支払日の新しいコメントを消さない", async ({
+      page,
+      context,
+    }) => {
+      await page.goto("/__e2e/login");
+      await page.goto(detailUrl);
+      await page.getByLabel("作業者へのコメント（任意）").fill("初回");
+      await page.getByRole("button", { name: "支払い済みにする" }).click();
+      const trigger = page.getByRole("button", {
+        name: "未処理に戻す",
+        exact: true,
+      });
+      await expect(trigger).toBeEnabled();
+      const old = await context.newPage();
+      await old.goto(detailUrl);
+      const open = old.getByRole("button", {
+        name: "未処理に戻す",
+        exact: true,
+      });
+      await open.click();
+      await expect(
+        old.getByRole("button", { name: "キャンセル" }),
+      ).toBeFocused();
+      await old.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+      await open.click();
+      await trigger.click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "未処理に戻す" })
+        .click();
+      await page.getByLabel("作業者へのコメント（任意）").fill("再登録");
+      await page.getByRole("button", { name: "支払い済みにする" }).click();
+      await expect(page.locator(".payment-comment")).toHaveText("再登録");
+      await old
+        .getByRole("dialog")
+        .getByRole("button", { name: "未処理に戻す" })
+        .click();
+      await expect(old.getByText(/支払い記録が更新されています/)).toBeVisible();
+      await old.reload();
+      await expect(old.locator(".payment-comment")).toHaveText("再登録");
+      await old.close();
     });
 
     for (const input of ["", " \n "]) {

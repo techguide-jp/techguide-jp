@@ -5,7 +5,9 @@
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import { formatDateTime } from "$lib/format";
   import { monthlyLetterAdminHref } from "$lib/monthlyLetter";
+  import { addMonths, formatMonthLabel } from "$lib/month";
   let { data, form }: PageProps = $props();
+  const stats = $derived(data.deliverySummary);
   let pendingAction = $state<string | null>(null);
   const formResult = $derived(
     form as (ActionData & { scope?: string }) | undefined,
@@ -44,6 +46,23 @@
   >
 </section>
 
+<section class="panel">
+  <h2>{formatMonthLabel(stats.month)}配信分の状況</h2>
+  <nav class="month-nav" aria-label="配信月">
+    <a href={`?month=${addMonths(stats.month, -1)}`}>前月</a
+    >{#if stats.month < data.latest}<a
+        href={`?month=${addMonths(stats.month, 1)}`}>翌月</a
+      >{/if}<a href={`/admin/workers?month=${stats.month}`}>回答を見る</a>
+  </nav>
+  <p>
+    受付済み {stats.accepted}件 スキップ {stats.skipped}件 処理中 {stats.waiting}件
+    失敗 {stats.failed}件 結果不明 {stats.unknown}件
+  </p>
+  <p>アンケート回答済み {stats.answered}名</p>
+  <p class="muted">
+    受付済みは配信サービスで受け付けた件数です。実際の到達や開封は確認できません。
+  </p>
+</section>
 <section class="panel">
   <h2>運用状態</h2>
   <p>配送モード: <code>{data.deliveryMode}</code></p>

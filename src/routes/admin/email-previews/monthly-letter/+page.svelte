@@ -141,6 +141,35 @@
   </div>
 </section>
 
+<section class="panel audience">
+  <h2>配信前の確認</h2>
+  <p>
+    対象 <strong>{data.audience.total}名</strong> メール登録済み
+    <strong>{data.audience.synced}名</strong>
+    未同期
+    <strong class:bad={data.audience.total > data.audience.synced}
+      >{data.audience.total - data.audience.synced}名</strong
+    >
+    申請案内付き
+    <strong
+      >{data.audience.required === null
+        ? "確認できません"
+        : data.audience.required + "名"}</strong
+    >
+  </p>
+  <p>
+    本文 {data.letter?.body
+      ? "保存済み " + formatDateTime(data.letter.updatedAt)
+      : "共通設定を使用"} ／ 設問 {data.survey
+      ? "保存済み " + formatDateTime(data.survey.updatedAt)
+      : "既定の設問"}
+  </p>
+  <p class="muted">
+    {formatDateTime(
+      data.audience.checkedAt,
+    )}時点の見込みです。保存内容は配信日の午前{monthlyLetterCutoffHour}時に確定し、9時台に自動配信されます。
+  </p>
+</section>
 <div class="letter-layout">
   <div class="letter-editor">
     <section class="panel letter-panel">
@@ -151,7 +180,7 @@
         >
       </p>
       <p>
-        登録者一覧の全員にお手紙を送ります。アンケートへのリンクと、{formatMonthLabel(
+        登録者全員が対象です。メールアドレスが未同期の方への配信はスキップされます。アンケートへのリンクと、{formatMonthLabel(
           data.settlementMonth,
         )}分の申請状況に応じた案内がメールに入ります。
       </p>

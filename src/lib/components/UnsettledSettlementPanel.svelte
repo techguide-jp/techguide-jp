@@ -25,18 +25,11 @@
       settlement_month_unassigned: "完了済み・管理者の精算月指定待ち",
       completion_waiting: "Issue完了待ち",
     })[reason];
-  const sessionMinutes = (
-    startedAt: Date | string,
-    endedAt: Date | string | null,
-  ): number => {
-    if (!endedAt) return 0;
-    return Math.max(
-      0,
-      Math.round(
-        (new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 60000,
-      ),
-    );
-  };
+  import { jstMonthRangeUtc, minutesOverlappingRange } from "$lib/monthMinutes";
+  import { formatMonthLabel } from "$lib/month";
+  const range = $derived(jstMonthRangeUtc(summary.month));
+  const sessionMinutes = (start: Date | string, end: Date | string | null) =>
+    end ? minutesOverlappingRange(new Date(start), new Date(end), range) : 0;
 
   const unsettledWorkLogs = $derived(
     [
@@ -93,7 +86,14 @@
               <small>稼働</small>
               <strong>{line.workMinutes}分</strong>
             </span>
-            <span class="status-badge measuring">未精算</span>
+            <span class="status-badge measuring"
+              >{line.issue.rewardMode === "ハイブリッド"
+                ? "固定報酬が未精算"
+                : "未精算"}</span
+            >
+            {#if line.issue.rewardMode === "ハイブリッド" && summary.lines.some((item) => item.issue.repository === line.issue.repository && item.issue.number === line.issue.number && item.workMinutes > 0 && !item.warnings.length)}
+              <span>時間報酬は当月の明細に含まれます</span>
+            {/if}
           </div>
         </li>
       {/each}
@@ -136,21 +136,23 @@
     {#if unsettledWorkLogs.length}
       <div class="log-detail-block">
         <h3>未精算予定の稼働ログ</h3>
-        <table class="log-table">
+        <table class="adaptive-table log-table unsettled-log">
           <thead>
             <tr>
               <th>Project</th>
               <th>Issue</th>
               <th>開始</th>
               <th>終了</th>
-              <th>稼働</th>
+              <th>稼働（{formatMonthLabel(summary.month)}分）</th>
             </tr>
           </thead>
           <tbody>
             {#each unsettledWorkLogs as log (log.session.id)}
               <tr>
-                <td>{formatProjectName(log.session.repository)}</td>
-                <td>
+                <td data-label="プロジェクト"
+                  >{formatProjectName(log.session.repository)}</td
+                >
+                <td data-label="案件">
                   <a
                     href={`https://github.com/${log.session.repository}/issues/${log.session.issueNumber}`}
                     target="_blank"
@@ -162,13 +164,17 @@
                     )}
                   </a>
                 </td>
-                <td>{formatDateTime(log.session.startedAt)}</td>
-                <td
+                <td data-label="開始"
+                  >{formatDateTime(log.session.startedAt)}</td
+                >
+                <td data-label="終了"
                   >{log.session.endedAt
                     ? formatDateTime(log.session.endedAt)
                     : "計測中"}</td
                 >
-                <td>{log.session.endedAt ? `${log.workMinutes}分` : "-"}</td>
+                <td data-label="稼働（当月分）"
+                  >{log.session.endedAt ? `${log.workMinutes}分` : "-"}</td
+                >
               </tr>
             {/each}
           </tbody>

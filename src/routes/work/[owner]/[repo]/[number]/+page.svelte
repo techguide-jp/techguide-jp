@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { missingRewardTerms } from "$lib/rewardReadiness";
   import type { PageProps } from "./$types";
   import CopyIssueRequestButton from "$lib/components/CopyIssueRequestButton.svelte";
   import WorkIssueActions from "$lib/components/WorkIssueActions.svelte";
@@ -47,11 +48,16 @@
       >
     </div>
   </div>
-  <CopyIssueRequestButton
-    repository={issue.repository}
-    number={issue.number}
-    title={issue.title}
-  />
+  {#if canWork}<a class="button primary" href="#reward-terms"
+      >報酬条件と計測へ</a
+    >{/if}
+  {#if !missingRewardTerms(issue).length}
+    <CopyIssueRequestButton
+      repository={issue.repository}
+      number={issue.number}
+      title={issue.title}
+    />
+  {/if}
 </section>
 
 <div class="issue-detail-grid">
@@ -111,7 +117,7 @@
   </div>
 
   <aside class="issue-detail-sidebar">
-    <section class="panel issue-reward-panel">
+    <section id="reward-terms" class="panel issue-reward-panel">
       <p class="eyebrow">着手前に確認</p>
       <h2>報酬条件</h2>
       <dl>
@@ -137,10 +143,10 @@
           ? "固定報酬の案件も、作業状況の確認のため稼働を記録してください。"
           : "追加精算上限は、このIssueの全期間・全担当者で共有する時間報酬の上限です。"}
       </p>
-      {#if issue.rewardMode === null || issue.fixedRewardYen === null}<p
-          class="alert"
-        >
-          報酬条件が未設定です。着手前に依頼者へ確認してください。
+      {#if missingRewardTerms(issue).length}<p class="alert">
+          {missingRewardTerms(issue).join("・")}が未設定です。{canWork
+            ? "着手前に運営へご確認ください。"
+            : "依頼の前にGitHubで条件を設定してください。"}
         </p>{/if}
     </section>
 

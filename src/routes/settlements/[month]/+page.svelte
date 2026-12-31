@@ -1,4 +1,10 @@
 <script lang="ts">
+  import {
+    submissionStatus,
+    groupSubmissionTasks,
+    getWorkSubmissionBlockingReasons,
+  } from "$lib/submissionReadiness";
+  import { todayJst } from "$lib/month";
   import { adminViewHref } from "$lib/adminViewHref";
   import { enhance } from "$app/forms";
   import { replaceState } from "$app/navigation";
@@ -151,7 +157,7 @@
     <table>
       <thead>
         <tr>
-          <th>Assignee</th>
+          <th>担当者</th>
           <th>Project</th>
           <th>Issue</th>
           <th>種別</th>
@@ -278,10 +284,10 @@
       現在の金額です。未処理の修正申請は含まれていません。承認した場合の金額は上のプレビューで確認できます。
     </p>
   {/if}
-  <table>
+  <table class="adaptive-table month-table">
     <thead>
       <tr>
-        <th>Assignee</th>
+        <th>担当者</th>
         <th>固定</th>
         <th>時間報酬</th>
         <th>税抜</th>
@@ -301,9 +307,10 @@
           summary.assigneeLogin,
         )}
         {@const payment = paymentByAssignee.get(summary.assigneeLogin)}
+        {@const readiness = submissionStatus(summary, submission, !!snapshot)}
         {@const noticeAvailable = noticeAssignees.has(summary.assigneeLogin)}
         <tr>
-          <td>
+          <td data-label="担当者">
             <a
               href={adminViewHref(
                 `/settlements/${data.month}/${summary.assigneeLogin}`,
@@ -313,8 +320,10 @@
               <small class="muted">{settlementSourceLabel(summary)}</small>
             {/if}
           </td>
-          <td>{settlementAmountLabel(summary, "fixedRewardYen")}</td>
-          <td
+          <td data-label="固定"
+            >{settlementAmountLabel(summary, "fixedRewardYen")}</td
+          >
+          <td data-label="時間報酬"
             >{settlementAmountLabel(summary, "timedRewardYen")}
             {#if summary.lines.some((line) => line.timedRewardCalculation && line.timedRewardCalculation.uncappedYen > line.timedRewardYen)}
               <small>上限適用後の金額で精算</small>
@@ -325,9 +334,13 @@
               >
             {/if}
           </td>
-          <td>{settlementAmountLabel(summary, "taxExcludedYen")}</td>
-          <td>{settlementAmountLabel(summary, "taxIncludedYen")}</td>
-          <td>
+          <td data-label="税抜"
+            >{settlementAmountLabel(summary, "taxExcludedYen")}</td
+          >
+          <td data-label="税込"
+            >{settlementAmountLabel(summary, "taxIncludedYen")}</td
+          >
+          <td data-label="振込先">
             {#if payoutStatus?.registered}
               <span class="status-stack">
                 <strong class="ok">登録済み</strong>
@@ -346,7 +359,7 @@
               >
             </div>
           </td>
-          <td>
+          <td data-label="支払い予定日">
             {#if payment && snapshot}
               {formatDate(payment.scheduledDate)}
               {#if payment.scheduledDateIsDefault}
@@ -356,7 +369,7 @@
               -
             {/if}
           </td>
-          <td>
+          <td data-label="支払い状態">
             {#if payment?.status === "paid"}
               <span class="status-stack">
                 <strong class="ok">支払い済み</strong>
@@ -370,7 +383,7 @@
               <span class="muted">-</span>
             {/if}
           </td>
-          <td>
+          <td data-label="承認状態">
             {#if data.projectFetchError}
               <span class="muted"
                 >{snapshot
@@ -378,6 +391,21 @@
                   : submission
                     ? "申請済み・最新状態は確認できません"
                     : "確認できません"}</span
+              >
+            {:else if readiness === "waiting"}
+              <a
+                class="bad"
+                href={adminViewHref(
+                  `/settlements/${data.month}/${summary.assigneeLogin}`,
+                )}
+                >{groupSubmissionTasks(
+                  getWorkSubmissionBlockingReasons(summary),
+                ).settlementSettings.length
+                  ? "精算設定を確認"
+                  : "修正申請を確認"}</a
+              >
+            {:else if readiness === "in_progress"}<span class="muted"
+                >計測終了待ち</span
               >
             {:else if !summary.approvalRequired}
               <span class="muted">精算対象なし</span>
@@ -431,7 +459,7 @@
               <span class="ok">承認可能</span>
             {/if}
           </td>
-          <td>
+          <td data-label="">
             <div class="table-actions">
               {#if noticeAvailable}
                 <a
@@ -485,11 +513,11 @@
     {#if data.supplementalPayments.length === 0}
       <p class="muted">この帰属月の追加支払いはありません。</p>
     {:else}
-      <table>
+      <table class="adaptive-table supplemental-table">
         <thead>
           <tr>
             <th>成果の帰属月</th>
-            <th>Assignee</th>
+            <th>担当者</th>
             <th>Issue</th>
             <th>税抜</th>
             <th>税込</th>
@@ -501,9 +529,11 @@
         <tbody>
           {#each data.supplementalPayments as entry (entry.payment.id)}
             <tr>
-              <td>{formatMonthLabel(entry.payment.month)}</td>
-              <td>{entry.payment.assigneeLogin}</td>
-              <td>
+              <td data-label="帰属月"
+                >{formatMonthLabel(entry.payment.month)}</td
+              >
+              <td data-label="担当者">{entry.payment.assigneeLogin}</td>
+              <td data-label="案件">
                 <a
                   href={entry.report.issueUrl}
                   target="_blank"
@@ -515,14 +545,18 @@
                   )}
                 </a>
               </td>
-              <td>{formatYen(entry.payment.taxExcludedYen)}</td>
-              <td>{formatYen(entry.payment.taxIncludedYen)}</td>
-              <td>
+              <td data-label="税抜"
+                >{formatYen(entry.payment.taxExcludedYen)}</td
+              >
+              <td data-label="税込"
+                >{formatYen(entry.payment.taxIncludedYen)}</td
+              >
+              <td data-label="支払い予定日">
                 {entry.payment.scheduledDate
                   ? formatDate(entry.payment.scheduledDate)
                   : "未設定"}
               </td>
-              <td>
+              <td data-label="状態">
                 {#if entry.payment.status === "paid"}
                   <strong class="ok">支払い済み</strong>
                   <small>{formatDate(entry.payment.paidOn)}</small>
@@ -532,7 +566,7 @@
                   <strong class="bad">支払予定日未設定</strong>
                 {/if}
               </td>
-              <td>
+              <td data-label="">
                 <div class="table-actions">
                   {#if entry.payment.scheduledDate}
                     <a
@@ -585,6 +619,7 @@
                       <input
                         type="date"
                         name="paidOn"
+                        max={todayJst()}
                         required
                         aria-label="支払日"
                       />
@@ -603,6 +638,11 @@
                         `revert-supplemental-${entry.payment.id}`,
                       )}
                     >
+                      <input
+                        type="hidden"
+                        name="version"
+                        value={entry.payment.updatedAt.toISOString()}
+                      />
                       <input
                         type="hidden"
                         name="supplementalPaymentId"

@@ -30,16 +30,19 @@ import {
   saveMonthlyWorkerSurvey,
 } from "$lib/server/workers/workerPreferencesRepository";
 
+import { getAudienceEstimate } from "$lib/server/notifications/letterCounts";
 export const load: PageServerLoad = async (event) => {
   requireAdmin(event);
   const period = monthlyLetterEditPeriod();
-  const [letter, templates, survey] = await Promise.all([
+  const [audience, letter, templates, survey] = await Promise.all([
+    getAudienceEstimate(period.settlementMonth),
     getMonthlyWorkerLetter(period.sendMonth),
     getMonthlyLetterTemplates(),
     getMonthlyWorkerSurvey(period.surveyMonth),
   ]);
   return {
     ...period,
+    audience,
     previewOrigin: env.appOrigin ?? event.url.origin,
     previewHasReplyTo: Boolean(env.emailReplyTo),
     letter,

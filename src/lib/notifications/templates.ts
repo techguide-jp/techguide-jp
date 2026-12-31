@@ -258,12 +258,17 @@ const buildEmailContent = (
   }
 
   if (input.type === "monthly_submission_reminder") {
-    const applicationRequired = input.monthlySubmissionStatus === "required";
+    const applicationRequired =
+      input.monthlySubmissionStatus === "required" ||
+      input.monthlySubmissionStatus === "resubmit";
     const templates =
       input.monthlyLetterTemplates ?? defaultMonthlyLetterTemplates;
     const variables = monthlyLetterVariableValues(input);
     const settlementMessages = {
       required: `${month}の月次確定申請がまだ提出されていません。内容を確認し、3日を目安に申請してください。3日以降も申請できます。`,
+      waiting: `${month}の精算は運営での確認が必要です。今のところ申請の操作は不要です。`,
+      in_progress: `${month}の稼働に計測中の記録があります。作業を終えている場合は、稼働画面から計測を停止してください。`,
+      resubmit: `${month}の申請内容に変更があります。明細を確認して再申請をお願いします。`,
       submitted: `${month}の月次確定申請は提出済みです。`,
       approved: `${month}の月次精算は承認済みです。`,
       not_required: `${month}は月次確定申請の対象となる精算がありません。`,

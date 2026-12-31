@@ -13,9 +13,18 @@ import {
   isNotificationType,
 } from "$lib/server/notifications/testPreviewService";
 
+import { getDeliverySummary } from "$lib/server/notifications/letterCounts";
+import { latestPublishedSurveyMonth } from "$lib/monthlyLetter";
+import { isMonthString } from "$lib/month";
 export const load = async (event) => {
   requireAdmin(event);
+  const latest = latestPublishedSurveyMonth();
+  const selected = event.url.searchParams.get("month") ?? latest;
   return {
+    latest,
+    deliverySummary: await getDeliverySummary(
+      isMonthString(selected) && selected <= latest ? selected : latest,
+    ),
     deliveryMode: env.emailDeliveryMode,
     previews: await listEmailPreviews(),
     deliveries:

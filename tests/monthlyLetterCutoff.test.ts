@@ -54,6 +54,15 @@ const surveyPost = (surveyMonth: string) =>
     partnerQuestionRequired: "true",
   });
 
+vi.mock("$lib/server/notifications/letterCounts", () => ({
+  getAudienceEstimate: vi.fn(async () => ({
+    total: 0,
+    synced: 0,
+    required: 0,
+    checkedAt: new Date(),
+  })),
+}));
+
 describe("月次のお手紙と設問の保存期限（日本時間）", () => {
   beforeEach(() => {
     vi.clearAllMocks();

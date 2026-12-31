@@ -33,18 +33,6 @@
   let dismissedPreferencesPrompt = $state<string | null>(null);
   let surveyLink = $state<HTMLElement>();
 
-  const snapshotTaxExcludedYen = (snapshot: unknown): number | null => {
-    if (!snapshot || typeof snapshot !== "object") return null;
-    const value = snapshot as {
-      taxExcludedYen?: unknown;
-      totals?: { taxExcludedYen?: unknown };
-    };
-    if (typeof value.totals?.taxExcludedYen === "number")
-      return value.totals.taxExcludedYen;
-    if (typeof value.taxExcludedYen === "number") return value.taxExcludedYen;
-    return null;
-  };
-
   const enhanceAction =
     (name: string): SubmitFunction =>
     () => {
@@ -59,9 +47,7 @@
     };
 
   const summary = $derived(data.summary);
-  const approvedTaxExcludedYen = $derived(
-    snapshotTaxExcludedYen(data.snapshot?.snapshot),
-  );
+  const approvedTaxExcludedYen = $derived(data.approvedTaxExcludedYen);
   const formResult = $derived(
     form as (ActionData & { scope?: string }) | undefined,
   );
@@ -238,6 +224,9 @@
   <SettlementPaymentPanel
     {paymentInput}
     payment={data.payment}
+    amount={data.approvedTaxIncludedYen == null
+      ? null
+      : formatYen(data.approvedTaxIncludedYen)}
     paymentEditable={data.paymentEditable}
     isAdmin={data.isAdminView}
     message={paymentMessage}
@@ -346,7 +335,7 @@
         固定報酬は有効な完了報告の月、報告なしで完了確認したIssueは管理者の指定月に計上します。時間報酬は実際の稼働月に計上します。
       </p>
       {#if summary.completionReports?.length}
-        <table>
+        <table class="adaptive-table completion-table">
           <thead>
             <tr>
               <th>Issue</th>
@@ -359,12 +348,12 @@
           <tbody>
             {#each summary.completionReports as report (report.id)}
               <tr>
-                <td>
+                <td data-label="案件">
                   <a href={report.issueUrl} target="_blank" rel="noreferrer">
                     {formatIssueName(report.issueNumber, report.issueTitle)}
                   </a>
                 </td>
-                <td>
+                <td data-label="報告・登録日時">
                   {formatDateTime(report.reportedAt)}
                   {#if report.source === "admin_confirmation"}
                     <small class="block text-slate-600"
@@ -372,9 +361,12 @@
                     >
                   {/if}
                 </td>
-                <td>{formatMonthLabel(report.settlementMonth)}</td>
-                <td>{formatYen(report.fixedRewardYen)}</td>
-                <td>
+                <td data-label="成果の帰属月"
+                  >{formatMonthLabel(report.settlementMonth)}</td
+                >
+                <td data-label="固定報酬">{formatYen(report.fixedRewardYen)}</td
+                >
+                <td data-label="状態">
                   {report.eligibilityConfirmedAt
                     ? "Issue完了確認済み"
                     : "Issue完了待ち"}
@@ -393,7 +385,7 @@
       {#if data.supplementalPayments.length === 0}
         <p class="muted">この月に帰属する追加支払いはありません。</p>
       {:else}
-        <table>
+        <table class="adaptive-table assignee-supplemental">
           <thead>
             <tr>
               <th>Issue</th>
@@ -407,7 +399,7 @@
           <tbody>
             {#each data.supplementalPayments as entry (entry.payment.id)}
               <tr>
-                <td>
+                <td data-label="案件">
                   <a
                     href={entry.report.issueUrl}
                     target="_blank"
@@ -419,15 +411,19 @@
                     )}
                   </a>
                 </td>
-                <td>{formatYen(entry.payment.taxIncludedYen)}</td>
-                <td>{entry.payment.scheduledDate ?? "未設定"}</td>
-                <td>{entry.payment.paidOn ?? "-"}</td>
-                <td
+                <td data-label="税込"
+                  >{formatYen(entry.payment.taxIncludedYen)}</td
+                >
+                <td data-label="支払い予定日"
+                  >{entry.payment.scheduledDate ?? "未設定"}</td
+                >
+                <td data-label="支払日">{entry.payment.paidOn ?? "-"}</td>
+                <td data-label="状態"
                   >{entry.payment.status === "paid"
                     ? "支払い済み"
                     : "未払い"}</td
                 >
-                <td>
+                <td data-label="">
                   {#if entry.payment.scheduledDate}
                     <a
                       href={viewHref(
@@ -477,7 +473,7 @@
         />
       </div>
     {/each}
-    <table>
+    <table class="adaptive-table detail-table">
       <thead>
         <tr>
           <th>Project</th>
@@ -492,23 +488,31 @@
       <tbody>
         {#each summary.lines as line (`${line.issue.repository}#${line.issue.number}`)}
           <tr>
-            <td>{formatProjectName(line.issue.repository)}</td>
-            <td>
+            <td data-label="プロジェクト"
+              >{formatProjectName(line.issue.repository)}</td
+            >
+            <td data-label="案件">
               <a href={line.issue.url} target="_blank" rel="noreferrer">
                 {formatIssueName(line.issue.number, line.issue.title)}
               </a>
             </td>
-            <td>{line.issue.rewardMode ?? "-"}</td>
-            <td>{formatYen(line.fixedRewardYen)}</td>
-            <td>{line.workMinutes}分</td>
-            <td
-              >{formatYen(
-                line.timedRewardYen,
-              )}{#if line.timedRewardCalculation && line.timedRewardCalculation.uncappedYen > line.timedRewardYen}<small
+            <td data-label="報酬方式">{line.issue.rewardMode ?? "-"}</td>
+            <td data-label="固定">{formatYen(line.fixedRewardYen)}</td>
+            <td data-label="稼働分">{line.workMinutes}分</td>
+            <td data-label="時間精算"
+              >{line.warnings.length
+                ? "確認中"
+                : formatYen(
+                    line.timedRewardYen,
+                  )}{#if line.timedRewardCalculation && line.timedRewardCalculation.uncappedYen > line.timedRewardYen}<small
                   >上限適用</small
                 >{/if}</td
             >
-            <td>{formatYen(line.taxExcludedYen)}</td>
+            <td data-label="小計"
+              >{line.warnings.length
+                ? "確認中"
+                : formatYen(line.taxExcludedYen)}</td
+            >
           </tr>
         {/each}
       </tbody>

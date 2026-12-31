@@ -21,7 +21,10 @@ import {
   updatePaymentScheduledDate,
 } from "$lib/server/payments/paymentService";
 import { getPayoutAccountStatus } from "$lib/server/payoutAccounts/payoutAccountService";
-import { hasSettlementSnapshotChanges } from "$lib/server/settlements/settlementSnapshot";
+import {
+  hasSettlementSnapshotChanges,
+  settlementSnapshotAmount,
+} from "$lib/server/settlements/settlementSnapshot";
 import {
   loadSettlementAssignee,
   submitSettlementWork,
@@ -64,6 +67,14 @@ export const load = async (event) => {
       event.locals.user,
     ),
     paymentEditable,
+    approvedTaxExcludedYen: settlementSnapshotAmount(
+      settlement.snapshot?.snapshot,
+      "taxExcludedYen",
+    ),
+    approvedTaxIncludedYen: settlementSnapshotAmount(
+      settlement.snapshot?.snapshot,
+      "taxIncludedYen",
+    ),
     supplementalPayments: env.settlementRuleV2Enabled
       ? await listSupplementalPaymentViews(event.params.month, assignee)
       : [],
@@ -192,13 +203,16 @@ export const actions = {
     return { scope: "payment", message: "支払い済みとして登録しました。" };
   },
   revertPayment: async (event) => {
-    requireAdmin(event);
+    const admin = requireAdmin(event);
+    const form = await event.request.formData();
     const result = await revertSettlementPayment(
       event.params.month,
       event.params.assignee,
+      String(form.get("version") ?? ""),
+      admin.login,
     );
     if (!result.ok)
-      return fail(400, { scope: "payment", message: result.message });
+      return fail(409, { scope: "payment", message: result.message });
     return {
       scope: "payment",
       message: "支払い済み登録を取り消して未処理に戻しました。",

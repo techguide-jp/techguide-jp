@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminViewHref } from "$lib/adminViewHref";
   import { enhance } from "$app/forms";
   import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
@@ -64,7 +65,11 @@
       <nav aria-label="アンケートの配信月" class="survey-months">
         {#each surveyMonths as month (month)}
           <a
-            href={`?surveyMonth=${month}#${workerPreferencesAnchor}`}
+            href={canEdit
+              ? `?surveyMonth=${month}#${workerPreferencesAnchor}`
+              : adminViewHref(
+                  `?surveyMonth=${month}#${workerPreferencesAnchor}`,
+                )}
             aria-current={month === saved.month ? "page" : undefined}
             >{formatMonthLabel(month)}</a
           >

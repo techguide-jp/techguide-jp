@@ -1,3 +1,4 @@
+import { missingRewardTerms } from "$lib/rewardReadiness";
 import { fail } from "@sveltejs/kit";
 import { requireAdmin } from "$lib/server/auth/guards";
 import { listRecentAuditLogs } from "$lib/server/audit/auditRepository";
@@ -33,16 +34,11 @@ export const load = async (event) => {
         const warnings: string[] = [];
         if (issue.assignees.length !== 1)
           warnings.push("assigneeが単一ではありません");
-        if (issue.rewardMode !== "固定" && issue.rewardMode !== "ハイブリッド")
-          warnings.push("報酬方式が未入力または不正です");
-        if (issue.status === "Done" && issue.fixedRewardYen === null)
-          warnings.push("固定報酬額が未入力です");
-        if (
-          issue.rewardMode === "ハイブリッド" &&
-          issue.hourlyRateYen === null
-        ) {
-          warnings.push("時間単価が未入力です");
-        }
+        warnings.push(
+          ...missingRewardTerms(issue).map(
+            (term) => term + "が未入力または不正です",
+          ),
+        );
         return { issue, warnings };
       })
       .filter((entry) => entry.warnings.length > 0),
