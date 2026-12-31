@@ -30,6 +30,7 @@ import { loadSettlementAssignee } from "$lib/server/settlements/settlementServic
 import { listWorkSessionLocks } from "$lib/server/work/workSessionLockRepository";
 import { applyApprovedChangeRequests } from "$lib/server/settlements/settlementCalculator";
 
+import { hasPublishedLetter } from "$lib/server/notifications/monthlyLetterRepository";
 import { latestPublishedSurveyMonth } from "$lib/monthlyLetter";
 import { getWorkerSurveyProfile } from "$lib/server/workers/workerPreferencesRepository";
 export const load = async (event) => {
@@ -45,6 +46,7 @@ export const load = async (event) => {
     sessionLocks,
     settlement,
     survey,
+    hasLetter,
   ] = await Promise.all([
     fetchProjectIssuesForPage(),
     listOpenWorkSessionsForAssignee(user.login),
@@ -57,12 +59,14 @@ export const load = async (event) => {
     listWorkSessionLocks(user.login),
     loadSettlementAssignee(currentJstMonth(), user.login),
     getWorkerSurveyProfile(user.login, surveyMonth),
+    hasPublishedLetter(surveyMonth),
   ]);
   const sessionIds = new Set(sessions.map((session) => session.id));
 
   return {
     health,
     surveyMonth,
+    hasLetter,
     answered: !!survey?.response,
     projectFetchError,
     issues: issues.filter((issue) => issue.assignees.includes(user.login)),

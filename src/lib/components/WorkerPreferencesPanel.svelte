@@ -17,11 +17,13 @@
   let {
     preferences,
     surveyMonths,
+    hasLetter,
     canEdit,
     result,
   }: {
     preferences: WorkerPreferencesView | null;
     surveyMonths: string[];
+    hasLetter: boolean;
     canEdit: boolean;
     result?: {
       scope?: string;
@@ -61,6 +63,11 @@
         saved.month,
       )}配信分のアンケートです。回答は本人と運営が確認できます。
     </p>
+    {#if canEdit && hasLetter}
+      <a class="letter-link" href={`/letters/${saved.month}`}
+        >{formatMonthLabel(saved.month)}のお手紙を読む</a
+      >
+    {/if}
     {#if surveyMonths.length > 1}
       <nav aria-label="アンケートの配信月" class="survey-months">
         {#each surveyMonths as month (month)}

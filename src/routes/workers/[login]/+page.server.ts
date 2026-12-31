@@ -3,6 +3,7 @@ import {
   outdatedPreferencesFormMessage,
   readPreferencesInput,
 } from "$lib/workerPreferences";
+import { hasPublishedLetter } from "$lib/server/notifications/monthlyLetterRepository";
 import { latestPublishedSurveyMonth } from "$lib/monthlyLetter";
 import {
   loadPreferencesForViewer,
@@ -41,9 +42,10 @@ export const load = async (event) => {
     ? await getNotificationContact(login)
     : null;
 
-  const [preferences, answeredMonths] = await Promise.all([
+  const [preferences, answeredMonths, hasLetter] = await Promise.all([
     loadPreferencesForViewer(login, user, surveyMonth),
     listAnsweredWorkerSurveyMonths(login),
+    user.login === login && hasPublishedLetter(surveyMonth),
   ]);
   return {
     profile: user.isAdmin
@@ -55,6 +57,7 @@ export const load = async (event) => {
           adminNoteUpdatedAt: null,
         },
     preferences,
+    hasLetter,
     surveyMonths: [...new Set([latestMonth, surveyMonth, ...answeredMonths])]
       .filter((month) => month <= latestMonth)
       .sort()

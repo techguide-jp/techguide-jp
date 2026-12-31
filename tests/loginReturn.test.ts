@@ -35,6 +35,10 @@ describe("案件URLのログイン復帰", () => {
     "/work/a/b/0",
     "/work/a/b/9007199254740992",
     "/work/a/b/1\n",
+    "/letters/2026-00",
+    "/letters/2026-13",
+    "/letters/2026-12?next=https://evil.example",
+    "/letters/2026-12/extra",
     "/work/preferences/2026-13",
     "/work/preferences/2026-09?next=https://evil.example",
     null,
@@ -56,6 +60,8 @@ describe("案件URLのログイン復帰", () => {
     );
   });
   it.each([
+    "/letters",
+    "/letters/2026-12",
     "/work/preferences",
     "/work/preferences/2026-09",
     "/admin/email-previews/monthly-letter",

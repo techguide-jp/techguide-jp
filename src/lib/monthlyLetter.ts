@@ -6,10 +6,13 @@ export const monthlyLetterSubjectMaxLength = 200;
 export const monthlyLetterCutoffHour = 3;
 
 // 配信月の1日午前3時（日本時間）までは本文と設問を編集でき、回答は前月分まで。
-export const latestPublishedSurveyMonth = (now = new Date()) =>
+export const latestPublishedLetterMonth = (now = new Date()) =>
   currentJstMonth(
     new Date(now.getTime() - monthlyLetterCutoffHour * 60 * 60 * 1000),
   );
+
+// お手紙とアンケートを同じ配信月・同じ時刻に公開する。
+export const latestPublishedSurveyMonth = latestPublishedLetterMonth;
 
 export const monthlyLetterEditPeriod = (now = new Date()) => {
   const settlementMonth = latestPublishedSurveyMonth(now);

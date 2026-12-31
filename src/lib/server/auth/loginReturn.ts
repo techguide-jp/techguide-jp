@@ -8,6 +8,7 @@ export const safeLoginReturn = (value: string | null | undefined): string => {
   if (
     (value && isWorkerSurveyEntryHref(value)) ||
     value === monthlyLetterAdminHref ||
+    (value && /^\/letters(?:\/\d{4}-(?:0[1-9]|1[0-2]))?$/.test(value)) ||
     (value &&
       /^\/settlements\/\d{4}-(0[1-9]|1[0-2])\/[a-zA-Z0-9-]+$/.test(value))
   ) {
