@@ -37,6 +37,7 @@
   const pathname = $derived(page.url.pathname);
   const titles: Record<string, string> = {
     "/work": "稼働",
+    "/letters/[[month]]": "お手紙",
     "/admin/work": "稼働確認",
     "/admin/workers": "登録者一覧",
     "/admin/project-health": "Project確認",
@@ -65,6 +66,7 @@
     pathname === "/work" || pathname.startsWith("/work/"),
   );
   const isLoginActive = $derived(pathname === "/login");
+  const isLettersActive = $derived(page.route.id === "/letters/[[month]]");
   const isHelpActive = $derived(pathname === "/help");
   const isProfileActive = $derived(
     Boolean(data.user && pathname === `/workers/${data.user.login}`),
@@ -139,7 +141,11 @@
         </a>
       </nav>
     {/if}
-    <nav class="topnav" aria-label="主要ナビゲーション">
+    <nav
+      class="topnav"
+      class:worker-nav={data.user && !data.isAdminView}
+      aria-label="主要ナビゲーション"
+    >
       {#if data.user}
         {#if data.isAdminView}
           <a
@@ -199,6 +205,11 @@
           >
             自分の精算
           </a>
+          <a
+            href="/letters"
+            class:active={isLettersActive}
+            aria-current={isLettersActive ? "page" : undefined}>お手紙</a
+          >
           <a
             href={`/workers/${data.user.login}`}
             class:active={isProfileActive}

@@ -1,11 +1,14 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, lte, sql } from "drizzle-orm";
 import { db } from "$lib/server/db/client";
 import {
   monthlyWorkerLetters,
   monthlyWorkerLetterSettings,
+  monthlyWorkerSurveyResponses,
+  workerProfiles,
 } from "$lib/server/db/schema";
 import {
   defaultMonthlyLetterTemplates,
+  latestPublishedLetterMonth,
   type MonthlyLetterTemplates,
 } from "$lib/monthlyLetter";
 
@@ -54,6 +57,49 @@ export const getMonthlyWorkerLetter = async (
     .from(monthlyWorkerLetters)
     .where(eq(monthlyWorkerLetters.sendMonth, sendMonth));
   return letter ?? null;
+};
+
+// 現在の共通文を過去の号として扱わない。本文が確定した月だけを一覧に返す。
+const hasBody = sql`${monthlyWorkerLetters.body} ~ '[^[:space:]]'`;
+export const listPublishedLetterMonths = async (throughMonth: string) => {
+  const letters = await db
+    .select({ month: monthlyWorkerLetters.sendMonth })
+    .from(monthlyWorkerLetters)
+    .where(and(lte(monthlyWorkerLetters.sendMonth, throughMonth), hasBody))
+    .orderBy(desc(monthlyWorkerLetters.sendMonth));
+  return letters.map(({ month }) => month);
+};
+
+export const hasPublishedLetter = async (month: string) => {
+  if (month > latestPublishedLetterMonth()) return false;
+  const [row] = await db
+    .select({ month: monthlyWorkerLetters.sendMonth })
+    .from(monthlyWorkerLetters)
+    .where(and(eq(monthlyWorkerLetters.sendMonth, month), hasBody));
+  return Boolean(row);
+};
+
+export const getLetterForReader = async (month: string, login: string) => {
+  const [row] = await db
+    .select({
+      body: monthlyWorkerLetters.body,
+      displayName: workerProfiles.displayName,
+      answered: sql<boolean>`${monthlyWorkerSurveyResponses.workerLogin} is not null`,
+    })
+    .from(monthlyWorkerLetters)
+    .innerJoin(workerProfiles, eq(workerProfiles.login, login))
+    .leftJoin(
+      monthlyWorkerSurveyResponses,
+      and(
+        eq(monthlyWorkerSurveyResponses.workerLogin, workerProfiles.login),
+        eq(
+          monthlyWorkerSurveyResponses.sendMonth,
+          monthlyWorkerLetters.sendMonth,
+        ),
+      ),
+    )
+    .where(and(eq(monthlyWorkerLetters.sendMonth, month), hasBody));
+  return row ?? null;
 };
 
 export const saveMonthlyWorkerLetter = async (input: {

@@ -3,6 +3,7 @@
     workerSurveyEntryHref,
     workerSurveyTitle,
   } from "$lib/workerPreferences";
+  import { formatMonthLabel } from "$lib/month";
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import WorkIssueList from "$lib/components/WorkIssueList.svelte";
@@ -125,11 +126,16 @@
   };
 </script>
 
-<section class="page-heading">
+<section class="page-heading" class:with-letter={data.hasLetter}>
   <div>
     <p class="eyebrow">work log</p>
     <h1>稼働</h1>
   </div>
+  {#if data.hasLetter}
+    <a class="letter-link" href={`/letters/${data.surveyMonth}`}
+      >{formatMonthLabel(data.surveyMonth)}のお手紙を読む</a
+    >
+  {/if}
   {#if actionMessage}
     <p class="notice">{actionMessage}</p>
   {/if}
@@ -340,6 +346,15 @@
 {/if}
 
 <style>
+  .with-letter {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+  .with-letter .notice {
+    flex-basis: 100%;
+  }
+
   .duration {
     display: block;
     white-space: nowrap;

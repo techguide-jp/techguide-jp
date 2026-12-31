@@ -41,9 +41,12 @@
 <section class="panel">
   <h2>月次のお手紙</h2>
   <p>毎月1日に作業者へ送るお手紙を編集できます。</p>
-  <a class="button secondary" href={monthlyLetterAdminHref}
-    >次回配信のお手紙を書く</a
-  >
+  <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
+    <a class="button secondary" href={monthlyLetterAdminHref}
+      >次回配信のお手紙を書く</a
+    >
+    <a class="letter-link" href="/letters">公開済みのお手紙を読む</a>
+  </div>
 </section>
 
 <section class="panel">

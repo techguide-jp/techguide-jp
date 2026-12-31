@@ -167,7 +167,7 @@
   <p class="muted">
     {formatDateTime(
       data.audience.checkedAt,
-    )}時点の見込みです。保存内容は配信日の午前{monthlyLetterCutoffHour}時に確定し、9時台に自動配信されます。
+    )}時点の見込みです。保存内容は配信日の午前{monthlyLetterCutoffHour}時（日本時間）に確定します。本文を保存したお手紙は、その時刻から新規登録者を含む全登録者がアプリで読めます。メールは9時台に自動配信されます。
   </p>
 </section>
 <div class="letter-layout">

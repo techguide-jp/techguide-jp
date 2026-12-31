@@ -47,6 +47,16 @@
     @apply border-teal-700 text-teal-700 font-extrabold;
   }
 
+  @media (max-width: 480px) {
+    .topbar .worker-nav {
+      @apply grid w-full grid-cols-3 gap-x-2 gap-y-0;
+    }
+
+    .worker-nav a {
+      @apply flex min-h-11 items-center justify-center text-center;
+    }
+  }
+
   .page-main {
     width: min(1180px, calc(100% - 2rem));
     @apply mx-auto py-6 pb-12;
@@ -83,6 +93,10 @@
 
   .page-heading > p {
     @apply mt-1 text-slate-600;
+  }
+
+  .letter-link {
+    @apply inline-flex min-h-11 items-center text-sm font-bold text-teal-800 underline underline-offset-4 hover:text-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700;
   }
 
   .eyebrow {
