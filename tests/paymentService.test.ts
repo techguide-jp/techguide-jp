@@ -5,7 +5,7 @@ import {
   listPaymentRowsForMonth,
   upsertPaymentPaid,
   upsertPaymentScheduledDate,
-  upsertPaymentUnpaid,
+  revertPaidVersion,
 } from "$lib/server/payments/paymentRepository";
 import {
   defaultPaymentDueDate,
@@ -26,7 +26,7 @@ vi.mock("$lib/server/payments/paymentRepository", () => ({
   getPaymentRow: vi.fn(),
   listPaymentRowsForMonth: vi.fn(),
   upsertPaymentPaid: vi.fn(),
-  upsertPaymentUnpaid: vi.fn(),
+  revertPaidVersion: vi.fn(),
   upsertPaymentScheduledDate: vi.fn(),
 }));
 
@@ -71,9 +71,7 @@ beforeEach(() => {
   vi.mocked(upsertPaymentPaid).mockImplementation(async (input) =>
     paymentRow({ ...input, status: "paid" }),
   );
-  vi.mocked(upsertPaymentUnpaid).mockImplementation(async (input) =>
-    paymentRow({ ...input, status: "unpaid", paidOn: null }),
-  );
+  vi.mocked(revertPaidVersion).mockResolvedValue(true);
   vi.mocked(upsertPaymentScheduledDate).mockImplementation(async (input) =>
     paymentRow({ ...input }),
   );
@@ -188,6 +186,24 @@ describe("listPaymentViewsForMonth", () => {
 });
 
 describe("markSettlementPaid", () => {
+  it("日本時間で翌日は通知も更新もせず、日付が変われば登録できる", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-31T14:59:59Z"));
+      expect(
+        (await markSettlementPaid("2026-12", "worker", "2027-01-01")).ok,
+      ).toBe(false);
+      expect(prepareSettlementNotificationSafely).not.toHaveBeenCalled();
+      expect(upsertPaymentPaid).not.toHaveBeenCalled();
+      vi.setSystemTime(new Date("2026-12-31T15:00:00Z"));
+      expect(
+        (await markSettlementPaid("2026-12", "worker", "2027-01-01")).ok,
+      ).toBe(true);
+      expect(dispatchPreparedNotification).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it.each([
     { label: "空欄", input: "", expected: null },
     { label: "空白のみ", input: " \n\t ", expected: null },
@@ -335,19 +351,31 @@ describe("revertSettlementPayment", () => {
     vi.mocked(getPaymentRow).mockResolvedValue(
       paymentRow({ status: "paid", paidOn: "2026-07-14" }),
     );
-    const result = await revertSettlementPayment("2026-06", "tashua314");
+    const result = await revertSettlementPayment(
+      "2026-06",
+      "tashua314",
+      paymentRow().updatedAt.toISOString(),
+      "admin",
+    );
     expect(result).toMatchObject({ ok: true });
-    expect(upsertPaymentUnpaid).toHaveBeenCalledWith({
+    expect(revertPaidVersion).toHaveBeenCalledWith({
+      actorLogin: "admin",
+      expectedVersion: paymentRow().updatedAt.toISOString(),
       month: "2026-06",
       assigneeLogin: "tashua314",
     });
   });
 
   it("支払い済みレコードがなければ未処理レコードを作らない", async () => {
-    const result = await revertSettlementPayment("2026-06", "tashua314");
+    const result = await revertSettlementPayment(
+      "2026-06",
+      "tashua314",
+      "",
+      "admin",
+    );
 
     expect(result).toMatchObject({ ok: false });
-    expect(upsertPaymentUnpaid).not.toHaveBeenCalled();
+    expect(revertPaidVersion).not.toHaveBeenCalled();
   });
 });
 

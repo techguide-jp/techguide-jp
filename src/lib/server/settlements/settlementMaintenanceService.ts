@@ -1,3 +1,4 @@
+import { guidanceFor } from "./monthlyGuidance";
 import { addMonths, currentJstMonth } from "$lib/month";
 import { reconcileCompletionReports } from "$lib/server/completions/completionService";
 import { fetchProjectIssuesForPage } from "$lib/server/github/projectClient";
@@ -96,35 +97,13 @@ export const runSettlementMaintenance = async (
   const settlementError =
     settlement.projectFetchError ?? settlement.settlementCalculationError;
   if (settlementError) throw new Error(settlementError);
-  const submittedLogins = new Set(
-    settlement.submissions.map(({ assigneeLogin }) =>
-      normalizeNotificationLogin(assigneeLogin),
-    ),
-  );
-  const approvedLogins = new Set(
-    settlement.snapshots.map(({ assigneeLogin }) =>
-      normalizeNotificationLogin(assigneeLogin),
-    ),
-  );
-  const summariesByLogin = new Map(
-    settlement.summaries.map((summary) => [
-      normalizeNotificationLogin(summary.assigneeLogin),
-      summary,
-    ]),
-  );
+  const guidance = guidanceFor(settlement);
   const workersByLogin = new Map(
     workers.map((worker) => [normalizeNotificationLogin(worker.login), worker]),
   );
   let remindersCreated = 0;
   for (const [login, worker] of workersByLogin) {
-    const summary = summariesByLogin.get(login);
-    const monthlySubmissionStatus = approvedLogins.has(login)
-      ? "approved"
-      : submittedLogins.has(login)
-        ? "submitted"
-        : summary?.approvalRequired
-          ? "required"
-          : "not_required";
+    const { summary, monthlySubmissionStatus } = guidance(login);
     const inserted = await saveAndDispatchNotification({
       type: "monthly_submission_reminder",
       // 既存の月初通知と同じキーを使い、切り替え前に配信した人への重複送信を防ぐ。

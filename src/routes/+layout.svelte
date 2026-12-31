@@ -35,6 +35,29 @@
   onMount(watchDeploymentAfterReload);
   const currentMonth = $derived(currentJstMonth());
   const pathname = $derived(page.url.pathname);
+  const titles: Record<string, string> = {
+    "/work": "稼働",
+    "/admin/work": "稼働確認",
+    "/admin/workers": "登録者一覧",
+    "/admin/project-health": "Project確認",
+    "/admin/email-previews": "メール通知",
+    "/admin/email-previews/monthly-letter": "月次のお手紙",
+    "/workers/[login]": "プロフィール",
+    "/settlements/[month]": "月次一覧",
+    "/settlements/[month]/[assignee]": "精算詳細",
+    "/help": "使い方",
+    "/login": "ログイン",
+  };
+  const pageTitle = $derived(
+    [
+      data.isAdminView ? "管理" : "",
+      page.params.month ? formatMonthLabel(page.params.month) : "",
+      titles[page.route.id ?? ""],
+      "TechGuideの稼働精算",
+    ]
+      .filter(Boolean)
+      .join(" | "),
+  );
   const homeHref = $derived(
     data.isAdminView ? "/admin/work" : data.user ? "/work" : "/login",
   );
@@ -97,7 +120,7 @@
 </script>
 
 <svelte:head>
-  <title>TechGuideの稼働精算</title>
+  <title>{pageTitle}</title>
 </svelte:head>
 
 <div class="shell">

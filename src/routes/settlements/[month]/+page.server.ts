@@ -170,6 +170,7 @@ export const actions = {
     const user = requireAdmin(event);
     const formData = await event.request.formData();
     const result = await revertSupplementalPayment({
+      expectedVersion: String(formData.get("version") ?? ""),
       id: String(formData.get("supplementalPaymentId") ?? ""),
       actorLogin: user.login,
     });

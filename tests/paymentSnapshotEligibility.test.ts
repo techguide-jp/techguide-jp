@@ -35,7 +35,7 @@ vi.mock("$lib/server/payments/paymentRepository", () => ({
   listPaymentRowsForMonth: vi.fn(),
   upsertPaymentPaid: vi.fn(),
   upsertPaymentScheduledDate: vi.fn(),
-  upsertPaymentUnpaid: vi.fn(),
+  revertPaidVersion: vi.fn(),
 }));
 vi.mock("$lib/server/notifications/notificationService", () => ({
   prepareSettlementNotificationSafely: vi.fn(),

@@ -20,6 +20,7 @@ import {
   userNotificationContacts,
   workLogChangeRequests,
   workerPayoutAccounts,
+  workerCollaborations,
   workerProfiles,
   workSessions,
 } from "$lib/server/db/schema";
@@ -59,6 +60,7 @@ export const POST = async () => {
   await db.delete(githubProjectStatusSyncs);
   await db.delete(authSessions);
   await db.delete(workerPayoutAccounts);
+  await db.delete(workerCollaborations);
   await db.delete(workerProfiles);
   await db.delete(userNotificationContacts);
   await cleanupEmailPreviews(0, 0);

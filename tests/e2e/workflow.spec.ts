@@ -506,6 +506,7 @@ test("作業者が着手前にIssueの報酬条件を確認できる", async ({ 
       await expect(row.getByRole("cell").nth(5 + index)).toHaveText(value);
     }
   }
+  await page.getByText("報酬と完了報告について", { exact: true }).click();
   await expect(
     page.getByText(/現在のProject設定を表示しています/),
   ).toBeVisible();

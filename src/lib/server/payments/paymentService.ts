@@ -1,4 +1,4 @@
-import { isMonthString } from "$lib/month";
+import { isMonthString, todayJst } from "$lib/month";
 import { z } from "zod";
 import { PAYMENT_COMMENT_MAX_LENGTH } from "$lib/paymentComment";
 import type { MonthlyPayment } from "$lib/server/db/schema";
@@ -7,7 +7,7 @@ import {
   listPaymentRowsForMonth,
   upsertPaymentPaid,
   upsertPaymentScheduledDate,
-  upsertPaymentUnpaid,
+  revertPaidVersion,
 } from "$lib/server/payments/paymentRepository";
 import {
   defaultPaymentDueDate,
@@ -40,6 +40,7 @@ const toPaymentView = (
     assigneeLogin,
     status,
     statusLabel: PAYMENT_STATUS_LABELS[status],
+    version: row?.updatedAt.toISOString() ?? null,
     paidOn: row?.paidOn ?? null,
     paymentComment: status === "paid" ? (row?.paymentComment ?? null) : null,
     scheduledDate: customScheduledDate ?? defaultPaymentDueDate(month),
@@ -95,6 +96,12 @@ export const markSettlementPaid = async (
   if (!paidOn) {
     return { ok: false, message: "支払日はYYYY-MM-DD形式で入力してください。" };
   }
+  if (paidOn > todayJst())
+    return {
+      ok: false,
+      message:
+        "支払日は日本時間の今日以前を指定してください。今後の振り込みは支払い予定日に登録できます。",
+    };
   const comment = paymentCommentSchema.safeParse(
     paymentCommentInput.replace(/\r\n?/g, "\n"),
   );
@@ -159,18 +166,26 @@ export const markSettlementPaid = async (
 export const revertSettlementPayment = async (
   month: string,
   assigneeLogin: string,
-): Promise<
-  { ok: true; payment: MonthlyPaymentView } | { ok: false; message: string }
-> => {
-  if (!isMonthString(month)) {
-    return { ok: false, message: "対象月が不正です。" };
-  }
-  const current = await getPaymentRow(month, assigneeLogin);
-  if (current?.status !== "paid") {
-    return { ok: false, message: "支払い済みの精算ではありません。" };
-  }
-  const row = await upsertPaymentUnpaid({ month, assigneeLogin });
-  return { ok: true, payment: toPaymentView(month, assigneeLogin, row) };
+  expectedVersion: string,
+  actorLogin: string,
+) => {
+  const stale = {
+    ok: false as const,
+    message:
+      "支払い記録が更新されています。再読み込みして支払日とコメントを確認してください。",
+  };
+  if (
+    !isMonthString(month) ||
+    !z.iso.datetime({ precision: 3 }).safeParse(expectedVersion).success
+  )
+    return stale;
+  const ok = await revertPaidVersion({
+    month,
+    assigneeLogin,
+    expectedVersion,
+    actorLogin,
+  });
+  return ok ? { ok: true as const } : stale;
 };
 
 /**

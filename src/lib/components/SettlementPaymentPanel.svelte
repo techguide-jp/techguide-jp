@@ -4,12 +4,14 @@
   import { enhance } from "$app/forms";
   import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
+  import { todayJst, formatMonthLabel } from "$lib/month";
   import { formatDate } from "$lib/format";
   import { PAYMENT_COMMENT_MAX_LENGTH } from "$lib/paymentComment";
   import type { MonthlyPaymentView } from "$lib/server/payments/paymentTypes";
 
   type Props = {
     payment: MonthlyPaymentView;
+    amount: string | null;
     paymentEditable: boolean;
     isAdmin: boolean;
     message?: string;
@@ -20,6 +22,7 @@
 
   let {
     payment,
+    amount,
     paymentEditable,
     isAdmin,
     message,
@@ -30,7 +33,10 @@
 
   const isPaid = $derived(payment.status === "paid");
 
-  let showRevertConfirm = $state(false);
+  let confirmDialog = $state<HTMLDialogElement>();
+  let cancelButton = $state<HTMLElement>();
+  let version = $state("");
+  let confirmingDate = $state<string | null>(null);
   let interactive = $state(false);
   onMount(() => {
     interactive = true;
@@ -40,20 +46,12 @@
     const handleResult = enhanceAction("revert-payment")(input);
     return async (opts) => {
       if (typeof handleResult === "function") await handleResult(opts);
-      if (opts.result.type === "success") showRevertConfirm = false;
+      confirmDialog?.close();
     };
   };
 
-  const jstToday = (): string =>
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Tokyo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
-
   // bind:valueでhydration前の入力を引き継ぎ、失敗時はサーバーが返した入力を復元する。
-  let paidOnInput = $derived(paymentInput?.paidOn ?? jstToday());
+  let paidOnInput = $derived(paymentInput?.paidOn ?? todayJst());
   let paymentCommentInput = $derived(paymentInput?.paymentComment ?? "");
 </script>
 
@@ -101,59 +99,73 @@
           <button
             type="button"
             class="button danger"
-            disabled={!interactive}
-            onclick={() => (showRevertConfirm = true)}
+            disabled={!interactive || !!pendingAction || !payment.version}
+            onclick={() => {
+              version = payment.version ?? "";
+              confirmingDate = payment.paidOn;
+              confirmDialog?.showModal();
+              cancelButton?.focus();
+            }}
           >
             未処理に戻す
           </button>
-          {#if showRevertConfirm}
-            <div class="modal-backdrop">
-              <div
-                class="modal"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="revert-confirm-title"
-                style="width: min(28rem, 100%);"
+          <dialog
+            class="modal revert-dialog"
+            bind:this={confirmDialog}
+            aria-labelledby="revert-confirm-title"
+            oncancel={(event) => {
+              if (pendingAction) event.preventDefault();
+            }}
+          >
+            <div class="modal-header">
+              <h2 id="revert-confirm-title">未処理に戻す</h2>
+              <button
+                class="icon-button"
+                type="button"
+                aria-label="閉じる"
+                disabled={!!pendingAction}
+                onclick={() => confirmDialog?.close()}
               >
-                <div class="modal-header">
-                  <h2 id="revert-confirm-title">未処理に戻す</h2>
-                  <button
-                    class="icon-button"
-                    type="button"
-                    aria-label="閉じる"
-                    onclick={() => (showRevertConfirm = false)}
-                  >
-                    ×
-                  </button>
-                </div>
-                <p>
-                  {formatDate(payment.paidOn)} の支払い済み登録を取り消し、未処理に戻します。記録済みの支払日と作業者へのコメントは削除されます。よろしいですか？
-                </p>
-                <form
-                  method="POST"
-                  action={adminViewHref("?/revertPayment")}
-                  use:enhance={enhanceRevert}
-                >
-                  <div class="modal-actions">
-                    <button
-                      class="button secondary ghost"
-                      type="button"
-                      onclick={() => (showRevertConfirm = false)}
-                    >
-                      キャンセル
-                    </button>
-                    <ActionSubmit
-                      actionName="revert-payment"
-                      {pendingAction}
-                      label="未処理に戻す"
-                      pendingLabel="取り消し中..."
-                      variant="danger"
-                    />
-                  </div>
-                </form>
-              </div>
+                ×
+              </button>
             </div>
-          {/if}
+            <p class="revert-target">
+              <strong
+                >{payment.assigneeLogin} さん&emsp;{formatMonthLabel(
+                  payment.month,
+                )}分</strong
+              ><br />
+              支払日 {formatDate(confirmingDate)}{#if amount}&emsp;税込 {amount}{/if}
+            </p>
+            <p>
+              支払い済みの登録を取り消し、未処理に戻します。支払日と作業者へのコメントは削除されます。支払い予定日は残ります。
+            </p>
+            <form
+              method="POST"
+              action={adminViewHref("?/revertPayment")}
+              use:enhance={enhanceRevert}
+            >
+              <input type="hidden" name="version" value={version} />
+              <div class="modal-actions">
+                <button
+                  class="button secondary ghost"
+                  type="button"
+                  bind:this={cancelButton}
+                  disabled={!!pendingAction}
+                  onclick={() => confirmDialog?.close()}
+                >
+                  キャンセル
+                </button>
+                <ActionSubmit
+                  actionName="revert-payment"
+                  {pendingAction}
+                  label="未処理に戻す"
+                  pendingLabel="取り消し中..."
+                  variant="danger"
+                />
+              </div>
+            </form>
+          </dialog>
         {:else if paymentEditable}
           <form
             method="POST"
@@ -166,10 +178,15 @@
               <input
                 type="date"
                 name="paidOn"
+                max={todayJst()}
                 bind:value={paidOnInput}
                 required
               />
             </label>
+            <small
+              >今後の振り込みは<a href="#payment-schedule">支払い予定日</a
+              >に登録してください。</small
+            >
             <label class="payment-comment-input">
               作業者へのコメント（任意）
               <textarea
@@ -182,6 +199,14 @@
                 このコメントは対象の作業者本人に表示されます。最大2,000文字。
               </small>
             </label>
+            <p class="payment-check">
+              <strong
+                >{payment.assigneeLogin} さん {formatMonthLabel(
+                  payment.month,
+                )}分{#if amount}
+                  税込 {amount}{/if}</strong
+              ><br />{formatDate(paidOnInput)} の支払い済みとして記録し、本人への完了通知を作成します。
+            </p>
             <ActionSubmit
               actionName="mark-paid"
               {pendingAction}
@@ -209,6 +234,7 @@
               予定日
               <input
                 type="date"
+                id="payment-schedule"
                 name="scheduledDate"
                 value={payment.customScheduledDate ?? ""}
                 placeholder={payment.scheduledDate}
@@ -230,3 +256,27 @@
     </div>
   {/if}
 </section>
+
+<style>
+  .revert-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(28rem, calc(100% - 2rem));
+    color: inherit;
+  }
+  .revert-target {
+    overflow-wrap: anywhere;
+    padding-block: 0.75rem;
+    line-height: 1.75;
+  }
+  .revert-dialog::backdrop {
+    background: rgb(15 23 42 / 0.5);
+  }
+  .payment-check {
+    overflow-wrap: anywhere;
+    background: #f0fdfa;
+    border-inline-start: 3px solid #00786f;
+    padding: 0.75rem;
+  }
+</style>

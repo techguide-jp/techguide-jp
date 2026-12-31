@@ -1,3 +1,5 @@
+import { getWorkSubmissionBlockingReasons } from "$lib/submissionReadiness";
+export { getWorkSubmissionBlockingReasons } from "$lib/submissionReadiness";
 import type { MonthlyFeedbackInput } from "$lib/monthlyFeedback";
 import { parseMonthlyFeedback } from "$lib/server/settlements/monthlyFeedbackService";
 import { createAuditLog } from "$lib/server/audit/auditRepository";
@@ -38,7 +40,6 @@ import type { NoticeSkipReason } from "$lib/server/notices/noticeTypes";
 import type {
   MonthlySettlementSnapshot,
   MonthlyWorkSubmission,
-  WorkSession,
 } from "$lib/server/db/schema";
 import {
   hashSettlementSummary,
@@ -116,43 +117,6 @@ const toSnapshotMeta = (
         : true,
 });
 
-const isOpenSession = (session: WorkSession): boolean =>
-  !session.endedAt && !session.excludedAt;
-
-export const getWorkSubmissionBlockingReasons = (
-  summary: SettlementSummary,
-): string[] => {
-  return [
-    ...summary.blockingReasons,
-    ...summary.pendingRequests.map(
-      (request) =>
-        `未処理の修正申請: ${request.repository}#${request.issueNumber}`,
-    ),
-    ...summary.lines.flatMap((line) =>
-      line.sessions
-        .filter(isOpenSession)
-        .map(
-          (session) =>
-            `終了していない稼働ログ: ${session.repository}#${session.issueNumber}`,
-        ),
-    ),
-    ...summary.unsettledProjectIssues.flatMap((line) =>
-      line.sessions
-        .filter(isOpenSession)
-        .map(
-          (session) =>
-            `終了していない未精算予定ログ: ${session.repository}#${session.issueNumber}`,
-        ),
-    ),
-    ...summary.unsettledIssueSessions
-      .filter(isOpenSession)
-      .map(
-        (session) =>
-          `終了していない未精算予定ログ: ${session.repository}#${session.issueNumber}`,
-      ),
-  ];
-};
-
 const toSubmissionMeta = (
   submission: MonthlyWorkSubmission,
   summary: SettlementSummary | undefined,
@@ -175,7 +139,7 @@ const toSubmissionMeta = (
 
 export const loadSettlementMonth = async (
   month: string,
-  options: { includeChangeRequestPreviews?: boolean } = {},
+  options: { includeChangeRequestPreviews?: boolean; readOnly?: boolean } = {},
 ) => {
   const { health, issues, projectFetchError } =
     await fetchProjectIssuesForPage();
@@ -183,7 +147,7 @@ export const loadSettlementMonth = async (
   const completionReports = env.settlementRuleV2Enabled
     ? await listCompletionReportsForMonth(month)
     : [];
-  if (env.settlementRuleV2Enabled && !projectFetchError) {
+  if (!options.readOnly && env.settlementRuleV2Enabled && !projectFetchError) {
     await reconcileCompletionReports(issues);
   }
   const completionMonthCandidates =

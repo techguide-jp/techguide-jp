@@ -14,6 +14,7 @@ export type MonthlyPaymentView = {
   assigneeLogin: string;
   status: PaymentStatus;
   statusLabel: string;
+  version: string | null;
   /** 支払い済み時の支払日（YYYY-MM-DD）。未処理なら null。 */
   paidOn: string | null;
   /** 対象の作業者本人に表示する連絡。コメントなし・未処理なら null。 */

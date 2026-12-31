@@ -149,6 +149,11 @@
     {/if}
   </section>
 {:else}
+  <p class="notice-mobile-summary screen-only">
+    対象月 {formatMonthLabel(notice.month)} 税込合計
+    <strong>{formatYen(notice.document.totals.taxIncludedYen)}</strong><br
+    />明細表は横にスクロールできます。
+  </p>
   <article class="notice-document">
     <header class="notice-head">
       <p class="notice-eyebrow">techguide-jp settlement</p>
@@ -396,6 +401,18 @@
 {/if}
 
 <style>
+  .notice-mobile-summary {
+    display: none;
+  }
+  @media screen and (max-width: 48rem) {
+    .notice-mobile-summary {
+      display: block;
+      margin-bottom: 0.75rem;
+      line-height: 1.8;
+      font-size: 0.9rem;
+    }
+  }
+
   .notice-toolbar {
     display: flex;
     flex-wrap: wrap;

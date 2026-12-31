@@ -1,3 +1,6 @@
+export const todayJst = (now = new Date()) =>
+  new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 const monthPattern = /^\d{4}-\d{2}$/;
 
 export const isMonthString = (month: string): boolean => {

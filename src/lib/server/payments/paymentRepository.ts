@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, neonClient, postgresClient } from "$lib/server/db/client";
 import { monthlyPayments, type MonthlyPayment } from "$lib/server/db/schema";
 import {
@@ -157,7 +157,11 @@ export const upsertPaymentPaid = async (
   },
   options: PaymentTransitionOptions,
 ): Promise<MonthlyPayment | null> => {
-  const updatedAt = options?.updatedAt ?? new Date();
+  const updatedAt =
+    options.updatedAt ??
+    new Date(
+      Math.max(Date.now(), (options.expectedUpdatedAt?.getTime() ?? -1) + 1),
+    );
   const resolvedOptions = { ...options, updatedAt };
   const result = postgresClient
     ? await paymentTransitionQuery(
@@ -178,30 +182,31 @@ export const upsertPaymentPaid = async (
 };
 
 /** 支払い済み登録を取り消し、未処理に戻す。支払い予定日は保持する。 */
-export const upsertPaymentUnpaid = async (input: {
+export const revertPaidVersion = async (input: {
   month: string;
   assigneeLogin: string;
-}): Promise<MonthlyPayment> => {
-  const [row] = await db
-    .insert(monthlyPayments)
-    .values({
-      month: input.month,
-      assigneeLogin: input.assigneeLogin,
-      status: "unpaid",
-      paidOn: null,
-      paymentComment: null,
-    })
-    .onConflictDoUpdate({
-      target: [monthlyPayments.month, monthlyPayments.assigneeLogin],
-      set: {
-        status: "unpaid",
-        paidOn: null,
-        paymentComment: null,
-        updatedAt: new Date(),
-      },
-    })
-    .returning();
-  return row;
+  actorLogin: string;
+  expectedVersion: string;
+}): Promise<boolean> => {
+  const client = postgresClient ?? neonClient;
+  if (!client) throw new Error("Database client is not configured.");
+  const query = client as unknown as SqlTag<unknown>;
+  // 表示時点の版に限定し、取消に成功した場合だけ同一文で監査記録を残す。
+  const rows = await query`
+    WITH reverted AS (
+      UPDATE monthly_payments SET status = 'unpaid', paid_on = NULL,
+        payment_comment = NULL, updated_at = greatest(now(),updated_at + interval '1 millisecond')
+      WHERE month = ${input.month} AND assignee_login = ${input.assigneeLogin}
+        AND status = 'paid'
+        AND date_trunc('milliseconds',updated_at) = ${input.expectedVersion}::timestamptz
+      RETURNING month, assignee_login
+    )
+    INSERT INTO audit_logs (actor_login, action, target_type, target_id, details)
+      SELECT ${input.actorLogin}, 'monthly_payment_reverted', 'monthly_payment',
+        month || '/' || assignee_login, jsonb_build_object('version', ${input.expectedVersion}::text)
+      FROM reverted RETURNING true AS transitioned
+  `;
+  return didTransition(rows);
 };
 
 /** 個別の支払い予定日を保存する。null を渡すとデフォルト（翌月14日）に戻す。 */
@@ -221,7 +226,7 @@ export const upsertPaymentScheduledDate = async (input: {
       target: [monthlyPayments.month, monthlyPayments.assigneeLogin],
       set: {
         scheduledDate: input.scheduledDate,
-        updatedAt: new Date(),
+        updatedAt: sql`greatest(now(), ${monthlyPayments.updatedAt} + interval '1 millisecond')`,
       },
     })
     .returning();

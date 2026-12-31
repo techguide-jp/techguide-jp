@@ -271,7 +271,7 @@
         {/if}
       </p>
     {:else}
-      <p class="notice">通知先はまだ同期されていません。</p>
+      <p class="alert">通知先はまだ同期されていません。</p>
     {/if}
     <p class="muted">
       {#if data.notificationContact && data.notificationContact.source !== "github"}

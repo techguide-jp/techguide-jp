@@ -51,6 +51,11 @@ const findAssignedIssue = (
   if (issue.fixedRewardYen === null || issue.fixedRewardYen < 0) {
     throw new Error("固定報酬額を設定してから完了報告してください。");
   }
+  if (
+    issue.rewardMode === "ハイブリッド" &&
+    (issue.hourlyRateYen === null || issue.hourlyRateYen < 0)
+  )
+    throw new Error("時間単価を設定してから完了報告してください。");
   return issue;
 };
 

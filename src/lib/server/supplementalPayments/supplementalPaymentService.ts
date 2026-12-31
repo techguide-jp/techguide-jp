@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { todayJst } from "$lib/month";
 import { normalizeDateInput } from "$lib/server/payments/paymentDate";
 import {
   jstDateString,
@@ -183,6 +184,11 @@ export const markSupplementalPaymentPaid = async (input: {
   if (!parsedId.success) {
     return { ok: false, message: "追加支払いIDが不正です。" };
   }
+  if (paidOn && paidOn > todayJst())
+    return {
+      ok: false,
+      message: "支払日は日本時間の今日以前を指定してください。",
+    };
   if (!paidOn) {
     return { ok: false, message: "支払日はYYYY-MM-DD形式で入力してください。" };
   }
@@ -236,6 +242,7 @@ export const markSupplementalPaymentPaid = async (input: {
 };
 
 export const revertSupplementalPayment = async (input: {
+  expectedVersion: string;
   id: string;
   actorLogin: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> => {
@@ -245,6 +252,12 @@ export const revertSupplementalPayment = async (input: {
   }
   const record = await getSupplementalPaymentWithReport(parsedId.data);
   if (!record) return { ok: false, message: "追加支払いが見つかりません。" };
+  if (record.payment.updatedAt.toISOString() !== input.expectedVersion)
+    return {
+      ok: false,
+      message:
+        "追加支払いが更新されました。再読み込みして内容を確認してください。",
+    };
   if (record.payment.status !== "paid") {
     return { ok: false, message: "支払い済みの追加支払いではありません。" };
   }

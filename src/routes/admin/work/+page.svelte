@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { missingRewardTerms } from "$lib/rewardReadiness";
   import { adminViewHref } from "$lib/adminViewHref";
   import type { PageProps } from "./$types";
   import CopyLoginButton from "$lib/components/CopyLoginButton.svelte";
@@ -89,6 +90,27 @@
   </section>
 {/if}
 
+<nav class="panel attention" aria-label="確認が必要な項目">
+  <a href="#requests-review"
+    >修正申請 <strong>{data.pendingRequests.length}件</strong></a
+  >
+  <a href="/admin/project-health"
+    >報酬設定の不足 <strong
+      >{data.projectFetchError
+        ? "取得不可"
+        : countLabel(
+            data.requestIssues.filter(
+              (issue) => missingRewardTerms(issue).length,
+            ).length,
+          )}</strong
+    ></a
+  >
+  <a href="#completion-review"
+    >完了確認待ち <strong>{data.waiting.length}件</strong></a
+  >
+  <a href="#request-issues-heading">案件を依頼</a>
+  <a href="/admin/workers">参加希望を見る</a>
+</nav>
 <section class="panel admin-work-section admin-overview-panel">
   <h2>Issue集計</h2>
   <div class="health-grid admin-metric-grid">
@@ -330,7 +352,7 @@
       依頼できる未完了Issueはありません。
     </p>
   {:else}<div class="table-wrap">
-      <table>
+      <table class="adaptive-table request-table">
         <thead
           ><tr
             ><th>Project / 案件</th><th>担当者</th><th>Status</th><th>依頼</th
@@ -339,17 +361,24 @@
         ><tbody>
           {#each data.requestIssues as issue (`${issue.repository}#${issue.number}`)}<tr
             >
-              <td
+              <td data-label="案件"
                 ><small>{formatProjectName(issue.repository)}</small><a
                   href={adminViewHref(
                     workIssueHref(issue.repository, issue.number),
                   )}>{formatIssueName(issue.number, issue.title)}</a
                 ></td
               >
-              <td>{issue.assignees.join("、") || "未設定"}</td><td
-                >{issue.status ?? "未設定"}</td
-              ><td
-                >{#if issue.assignees.length}<CopyIssueRequestButton
+              <td data-label="担当者"
+                >{issue.assignees.join("、") || "未設定"}</td
+              ><td data-label="進捗">{issue.status ?? "未設定"}</td><td
+                data-label=""
+                >{#if missingRewardTerms(issue).length}<a
+                    class="bad"
+                    href={issue.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    >{missingRewardTerms(issue).join("・")}を設定 ↗</a
+                  >{:else if issue.assignees.length}<CopyIssueRequestButton
                     repository={issue.repository}
                     number={issue.number}
                     title={issue.title}
@@ -454,7 +483,7 @@
 </section>
 
 <section class="panel admin-work-section" data-tone="requests">
-  <h2>未処理の修正申請</h2>
+  <h2 id="requests-review">未処理の修正申請</h2>
   {#if data.pendingRequests.length === 0}
     <p class="muted">未処理の修正申請はありません。</p>
   {:else}
@@ -506,3 +535,33 @@
     </div>
   {/if}
 </section>
+
+<section class="panel" id="completion-review">
+  <h2>完了確認待ち</h2>
+  {#each data.waiting as entry (entry.id)}
+    <p>
+      {entry.assigneeLogin}
+      <a href={entry.issueUrl} target="_blank" rel="noreferrer"
+        >{formatIssueName(entry.issueNumber, entry.issueTitle)} ↗</a
+      >
+    </p>
+  {:else}<p class="muted">確認待ちの完了報告はありません。</p>{/each}
+</section>
+
+<style>
+  .attention {
+    display: flex;
+    gap: 0.75rem 1.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .attention a {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-height: 2.5rem;
+  }
+  .attention strong {
+    font-variant-numeric: tabular-nums;
+  }
+</style>

@@ -1,3 +1,4 @@
+import { missingRewardTerms } from "$lib/rewardReadiness";
 import { z } from "zod";
 import { setProjectItemStatus } from "$lib/server/github/projectClient";
 import { recordProjectStatusSyncFailure } from "$lib/server/github/statusSyncService";
@@ -98,6 +99,12 @@ export const startIssueWork = async (
           "完了済みのIssueは稼働開始できません。必要な場合は追加申請を使ってください。",
       };
     }
+    const missing = missingRewardTerms(issue);
+    if (missing.length)
+      return {
+        ok: false,
+        message: `${missing.join("・")}が未設定です。計測を始める前に運営へご確認ください。`,
+      };
     const existing = await findOpenWorkSession(
       userLogin,
       issue.repository,

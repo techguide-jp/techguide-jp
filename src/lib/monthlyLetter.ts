@@ -19,6 +19,9 @@ export const monthlyLetterEditPeriod = (now = new Date()) => {
 
 export const monthlyLetterSubmissionStatuses = [
   { value: "required", label: "未申請（精算対象あり）" },
+  { value: "waiting", label: "運営の確認待ち" },
+  { value: "in_progress", label: "未終了の計測あり" },
+  { value: "resubmit", label: "再申請が必要" },
   { value: "submitted", label: "申請済み" },
   { value: "approved", label: "承認済み" },
   { value: "not_required", label: "精算対象なし" },
@@ -28,8 +31,8 @@ export type MonthlyLetterSubmissionStatus =
   (typeof monthlyLetterSubmissionStatuses)[number]["value"];
 
 export const defaultMonthlyLetterTemplates = {
-  requiredSubject: "【TechGuide】{対象月}分のお手紙と月次確定申請のご案内",
-  standardSubject: "【TechGuide】{対象月}分のお手紙とアンケート",
+  requiredSubject: "【TechGuide】{配信月}のお手紙と{対象月}分の精算のお願い",
+  standardSubject: "【TechGuide】{配信月}のお手紙とアンケート",
   defaultBody:
     "{対象月}も、TechGuideの業務にお力添えいただき、ありがとうございました。今月のアンケートで、あなたのことをお聞かせいただけると幸いです。",
 };

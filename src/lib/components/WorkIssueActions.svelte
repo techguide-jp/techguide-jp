@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { missingRewardTerms } from "$lib/rewardReadiness";
   import { enhance } from "$app/forms";
   import type { SubmitFunction } from "$app/forms";
   import type { WorkIssueDetails } from "$lib/server/work/workIssueService";
@@ -69,7 +70,9 @@
         {pendingAction}
         label="計測を開始"
         pendingLabel="開始中..."
-        disabled={Boolean(data.descriptionError) || !data.body.trim()}
+        disabled={missingRewardTerms(issue).length > 0 ||
+          Boolean(data.descriptionError) ||
+          !data.body.trim()}
       />
     </form>
   {:else}<p class="muted">
@@ -105,7 +108,8 @@
           label="完了報告"
           pendingLabel="報告中..."
           variant="secondary"
-          disabled={Boolean(data.openSession)}
+          disabled={Boolean(data.openSession) ||
+            missingRewardTerms(issue).length > 0}
         />
       </form>
       <p class="issue-hint">

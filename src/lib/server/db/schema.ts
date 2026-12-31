@@ -654,6 +654,53 @@ export const monthlyWorkerLetterSettings = pgTable(
   ],
 );
 
+// 相談はアンケート未回答でも記録できる。精算や配信をトリガーしない。
+export const workerCollaborations = pgTable(
+  "worker_collaborations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workerLogin: text("worker_login")
+      .notNull()
+      .references(() => workerProfiles.login),
+    sendMonth: text("send_month").notNull(),
+    title: text("title").notNull(),
+    stage: text("stage")
+      .$type<"contacted" | "agreed" | "completed" | "declined">()
+      .notNull(),
+    followUpOn: date("follow_up_on"),
+    resolutionKey: text("resolution_key"),
+    resolvedOn: date("resolved_on"),
+    coordinationMinutes: integer("coordination_minutes"),
+    updatedBy: text("updated_by").notNull(),
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("worker_collaborations_month_idx").on(
+      table.sendMonth,
+      table.workerLogin,
+    ),
+    uniqueIndex("worker_collaborations_resolution_key").on(table.resolutionKey),
+    check(
+      "worker_collaborations_stage_chk",
+      sql`${table.stage} in ('contacted','agreed','completed','declined')`,
+    ),
+    check(
+      "worker_collaborations_resolution_chk",
+      sql`(${table.resolutionKey} is null and ${table.resolvedOn} is null) or (${table.stage} = 'completed' and ${table.resolutionKey} is not null and ${table.resolvedOn} is not null)`,
+    ),
+    check(
+      "worker_collaborations_duration_chk",
+      sql`${table.coordinationMinutes} >= 0`,
+    ),
+  ],
+);
+
 export const monthlyWorkerSurveys = pgTable(
   "monthly_worker_surveys",
   {
