@@ -15,6 +15,7 @@ export const GET = async ({ cookies, url: requestUrl }) => {
     throw redirect(
       303,
       `${appOrigin}/auth/github?returnTo=${encodeURIComponent(safeLoginReturn(requestUrl.searchParams.get("returnTo")))}`,
+      { external: [appOrigin] },
     );
   }
 
@@ -37,5 +38,5 @@ export const GET = async ({ cookies, url: requestUrl }) => {
     secure: requestUrl.protocol === "https:",
     maxAge: 60 * 10,
   });
-  throw redirect(303, url);
+  throw redirect(303, url, { external: ["https://github.com"] });
 };

@@ -71,6 +71,27 @@ export const registerWorkerNotificationContactTests = (): void => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("管理者が登録したメール通知先はGitHub同期済みと区別する", async ({
+    page,
+  }) => {
+    if (!process.env.DATABASE_URL) throw new Error("テストDBが必要です。");
+    const sql = postgres(process.env.DATABASE_URL);
+    try {
+      await sql`
+        INSERT INTO user_notification_contacts (github_login, email, source, synced_at)
+        VALUES ('worker-user', ${email}, 'manual', '2026-12-31T00:00:00Z')
+      `;
+    } finally {
+      await sql.end();
+    }
+    await page.goto("/__e2e/login?login=worker-user");
+    await page.goto(profileUrl);
+    await expect(page.getByText(email, { exact: true })).toBeVisible();
+    await expect(page.getByText(/管理者が登録した通知先/)).toBeVisible();
+    await expect(page.getByText(/次回のGitHubログイン時/)).toBeVisible();
+    await expect(page.getByText(/最終同期:/)).toHaveCount(0);
+  });
+
   test("管理者にメール通知先が未同期であることを表示する", async ({ page }) => {
     await page.goto("/__e2e/login?login=worker-user");
     await page.goto("/__e2e/login");
