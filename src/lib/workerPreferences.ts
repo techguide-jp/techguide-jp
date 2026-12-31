@@ -80,7 +80,7 @@ export const outdatedPreferencesFormMessage =
   "アンケートの設問が更新されました。再読み込みして最新の設問を確認してください。";
 
 export const partnerInterestQuestion =
-  "提携パートナー企業経由の他社業務委託案件への参画を希望しますか？";
+  "提携パートナー企業が紹介する他社の業務委託案件は、フルタイムでの稼働が条件です。参画を希望しますか？";
 export const defaultWorkerPartnerQuestion: WorkerPartnerQuestion = {
   kind: "partnerInterest",
   label: partnerInterestQuestion,
