@@ -17,6 +17,25 @@ import { buildNotificationOperationId } from "$lib/server/notifications/notifica
 const operationId = "11111111-1111-4111-8111-111111111111";
 
 describe("email notification templates", () => {
+  it("未記入のお知らせに配信当日の本文の保存期限を表示する", () => {
+    const message = buildSettlementNotification(
+      {
+        type: "monthly_letter_missing",
+        month: "2027-01",
+        operationId,
+        assigneeLogin: "admin",
+        workerDisplayName: "管理者",
+        occurredAt: new Date("2026-12-28T00:00:00Z"),
+        taxExcludedYen: 0,
+        taxIncludedYen: 0,
+      },
+      "https://example.com/",
+    );
+    for (const body of [message.text, message.html]) {
+      expect(body).toContain("2027年1月1日午前3時（日本時間）までに本文を保存");
+    }
+  });
+
   it.each([
     ["required", "月次確定申請がまだ提出されていません"],
     ["submitted", "月次確定申請は提出済みです"],

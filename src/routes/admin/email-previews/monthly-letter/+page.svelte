@@ -7,6 +7,7 @@
   import { formatDateTime } from "$lib/format";
   import { markdownInline } from "$lib/markdownInline";
   import {
+    monthlyLetterCutoffHour,
     monthlyLetterMaxLength,
     monthlyLetterSubjectMaxLength,
     monthlyLetterSubmissionStatuses,
@@ -46,7 +47,7 @@
   const initialSurvey = () => {
     const questions = data.survey?.questions ?? defaultWorkerSurveyQuestions;
     return {
-      sendMonth: form?.surveyInput?.sendMonth ?? data.sendMonth,
+      sendMonth: form?.surveyInput?.sendMonth ?? data.surveyMonth,
       version: form?.surveyInput?.version ?? data.survey?.version ?? 0,
       questions:
         form?.surveyInput?.questions.map((question) => ({ ...question })) ??
@@ -67,6 +68,10 @@
     };
   };
   let letterDraft = $state(initialLetter());
+  const letterExpired = $derived(
+    (form && "letterExpired" in form && form.letterExpired === true) ||
+      letterDraft.sendMonth !== data.sendMonth,
+  );
   let templatesDraft = $state(initialTemplates());
   let surveyDraft = $state(initialSurvey());
   const initiallyEditingSurvey = () => Boolean(form?.surveyMessage);
@@ -135,7 +140,12 @@
 <div class="letter-layout">
   <div class="letter-editor">
     <section class="panel letter-panel">
-      <h2>翌月配信の本文</h2>
+      <h2>お手紙の本文</h2>
+      <p>
+        <strong
+          >保存期限 {formatMonthLabel(letterDraft.sendMonth)}1日 午前{monthlyLetterCutoffHour}時</strong
+        >
+      </p>
       <p>
         登録者一覧の全員にお手紙を送ります。アンケートへのリンクと、{formatMonthLabel(
           data.settlementMonth,
@@ -147,7 +157,11 @@
             .updatedBy}
         </p>
       {/if}
-      {#if form?.message}
+      {#if letterExpired && !form?.message}
+        <p class="form-error" role="status">
+          編集できる配信月が変わりました。表示中の本文を控えて画面を再読み込みしてください。
+        </p>
+      {:else if form?.message}
         <p
           class={form.body === undefined ? "notice" : "form-error"}
           role="status"
@@ -164,7 +178,7 @@
           rows={10}
           maxLength={monthlyLetterMaxLength}
           describedBy="letter-fallback"
-          readonly={pendingAction === "save-letter"}
+          readonly={letterExpired || pendingAction === "save-letter"}
           bind:value={letterDraft.body}
         />
         <p id="letter-fallback" class="muted">
@@ -177,7 +191,7 @@
           {pendingAction}
           label="お手紙を保存"
           pendingLabel="保存中..."
-          disabled={letterDraft.sendMonth !== data.sendMonth}
+          disabled={letterExpired}
         />
       </form>
     </section>
@@ -253,7 +267,11 @@
           <option value={status.value}>{status.label}</option>
         {/each}
       </select>
-      <a href="#survey-preview">希望アンケートの設問を見る</a>
+      <a href="#survey-preview">
+        {#if surveyDraft.sendMonth !== data.sendMonth}{formatMonthLabel(
+            surveyDraft.sendMonth,
+          )}配信分の{/if}希望アンケートの設問を見る
+      </a>
     </div>
     <p class="preview-subject"><strong>件名</strong> {preview.subject}</p>
     <iframe
@@ -271,9 +289,16 @@
 >
   <h2 id="survey-preview">希望アンケートの設問</h2>
   <p class="survey-period">
-    {formatMonthLabel(
-      data.sendMonth,
-    )}配信分です。設問は配信月に入ると確定します。
+    {#if surveyDraft.sendMonth !== data.surveyMonth}
+      この設問は確定しました。入力を控えて画面を再読み込みしてください。
+    {:else}
+      {#if data.surveyMonth !== data.sendMonth}
+        {formatMonthLabel(data.sendMonth)}配信分の設問は確定しました。
+      {/if}
+      ここで編集できるのは{formatMonthLabel(
+        data.surveyMonth,
+      )}配信分です。設問は配信月の1日午前0時（日本時間）に確定します。
+    {/if}
   </p>
   <details class="survey-editor" bind:open={surveyEditorOpen}>
     <summary>設問を編集</summary>
@@ -401,7 +426,7 @@
           label="設問を保存"
           pendingLabel="保存中..."
           disabled={pendingAction !== null ||
-            surveyDraft.sendMonth !== data.sendMonth}
+            surveyDraft.sendMonth !== data.surveyMonth}
         />
       </div>
       {#if form?.surveyMessage}

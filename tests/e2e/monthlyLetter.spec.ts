@@ -5,6 +5,7 @@ import {
   currentJstMonth,
   formatMonthLabel,
 } from "../../src/lib/month";
+import { monthlyLetterEditPeriod } from "../../src/lib/monthlyLetter";
 import {
   defaultWorkerSurveyQuestions,
   partnerInterestQuestion,
@@ -20,20 +21,23 @@ test.afterEach(async ({ request }) => {
   expect((await request.post("/__e2e/reset")).ok()).toBe(true);
 });
 
-test("翌月のお手紙を管理者が保存でき、他の画面からの上書きと作業者の保存を拒否する", async ({
+test("次回のお手紙を管理者が保存でき、他の画面からの上書きと作業者の保存を拒否する", async ({
   page,
   context,
   baseURL,
 }) => {
-  const sendMonth = addMonths(currentJstMonth(), 1);
+  const { sendMonth, surveyMonth } = monthlyLetterEditPeriod();
   const letterBody =
     "## 今月のお手紙\n\n---\n\n- **来月の予定**\n  [最近の動画](https://example.com/video)をご覧ください。\n- いつもありがとうございます。";
   await page.goto("/__e2e/login");
   await page.getByRole("link", { name: "管理モード" }).click();
   await page.getByRole("link", { name: "メール通知", exact: true }).click();
-  await page.getByRole("link", { name: "翌月配信のお手紙を書く" }).click();
+  await page.getByRole("link", { name: "次回配信のお手紙を書く" }).click();
   await expect(
     page.getByText(`${formatMonthLabel(sendMonth)}1日 9時台（日本時間）に配信`),
+  ).toBeVisible();
+  await expect(
+    page.getByText(`保存期限 ${formatMonthLabel(sendMonth)}1日 午前3時`),
   ).toBeVisible();
   await page.waitForLoadState("networkidle");
 
@@ -72,6 +76,9 @@ test("翌月のお手紙を管理者が保存でき、他の画面からの上�
   }
   await page.getByRole("link", { name: "希望アンケートの設問を見る" }).click();
   const survey = page.getByRole("region", { name: "希望アンケートの設問" });
+  await expect(survey).toContainText(
+    `ここで編集できるのは${formatMonthLabel(surveyMonth)}配信分です。`,
+  );
   for (const question of [
     ...defaultWorkerSurveyQuestions.map(({ label }) => label),
     partnerInterestQuestion,
@@ -384,7 +391,7 @@ test("月次メールの変数を選んで挿入し、プレビューと保存�
   context,
   baseURL,
 }) => {
-  const month = formatMonthLabel(currentJstMonth());
+  const month = formatMonthLabel(monthlyLetterEditPeriod().settlementMonth);
   await page.goto("/__e2e/login");
   await page.goto(letterPath);
   const preview = page.frameLocator(

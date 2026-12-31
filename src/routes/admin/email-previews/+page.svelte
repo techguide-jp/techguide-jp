@@ -40,7 +40,7 @@
   <h2>月次のお手紙</h2>
   <p>毎月1日に作業者へ送るお手紙を編集できます。</p>
   <a class="button secondary" href={monthlyLetterAdminHref}
-    >翌月配信のお手紙を書く</a
+    >次回配信のお手紙を書く</a
   >
 </section>
 

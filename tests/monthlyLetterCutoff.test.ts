@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  getMonthlyWorkerLetter,
+  saveMonthlyWorkerLetter,
+} from "$lib/server/notifications/monthlyLetterRepository";
+import {
+  getMonthlyWorkerSurvey,
+  saveMonthlyWorkerSurvey,
+} from "$lib/server/workers/workerPreferencesRepository";
+import {
+  actions,
+  load,
+} from "../src/routes/admin/email-previews/monthly-letter/+page.server";
+
+vi.mock("$lib/server/env", () => ({
+  env: { appOrigin: "https://example.com" },
+}));
+vi.mock("$lib/server/auth/guards", () => ({
+  requireAdmin: () => ({ login: "admin" }),
+}));
+vi.mock("$lib/server/notifications/monthlyLetterRepository", () => ({
+  getMonthlyWorkerLetter: vi.fn(),
+  getMonthlyLetterTemplates: vi.fn(),
+  saveMonthlyWorkerLetter: vi.fn().mockResolvedValue(true),
+}));
+vi.mock("$lib/server/workers/workerPreferencesRepository", () => ({
+  getMonthlyWorkerSurvey: vi.fn(),
+  saveMonthlyWorkerSurvey: vi.fn(),
+}));
+
+const post = (fields: Record<string, string>) =>
+  ({
+    request: new Request(
+      "https://example.com/admin/email-previews/monthly-letter",
+      {
+        method: "POST",
+        body: new URLSearchParams(fields),
+      },
+    ),
+  }) as never;
+
+describe("月次のお手紙の保存期限（日本時間）", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["2026-12-31T23:59:59.999", "2027-01", "2026-12", "2027-01"],
+    ["2027-01-01T00:00:00.000", "2027-01", "2026-12", "2027-02"],
+    ["2027-01-01T02:59:59.999", "2027-01", "2026-12", "2027-02"],
+    ["2027-01-01T03:00:00.000", "2027-02", "2027-01", "2027-02"],
+    ["2028-03-01T02:59:59.999", "2028-03", "2028-02", "2028-04"],
+  ])(
+    "%s の本文・精算対象・設問を正しい月で読み込む",
+    async (time, sendMonth, settlementMonth, surveyMonth) => {
+      vi.setSystemTime(new Date(`${time}+09:00`));
+      expect(await load({} as never)).toMatchObject({
+        sendMonth,
+        settlementMonth,
+        surveyMonth,
+      });
+      expect(getMonthlyWorkerLetter).toHaveBeenCalledWith(sendMonth);
+      expect(getMonthlyWorkerSurvey).toHaveBeenCalledWith(surveyMonth);
+    },
+  );
+
+  it("午前3時直前まで当月の本文だけを保存でき、確定済みの設問は変更できない", async () => {
+    vi.setSystemTime(new Date("2027-01-01T02:59:59.999+09:00"));
+    const input = { sendMonth: "2027-01", version: "1", body: "1月のお手紙" };
+    expect(await actions.save(post(input))).toEqual({
+      message: "お手紙を保存しました。",
+    });
+    expect(saveMonthlyWorkerLetter).toHaveBeenCalledWith({
+      ...input,
+      version: 1,
+      updatedBy: "admin",
+    });
+    expect(
+      await actions.saveSurvey(post({ surveyMonth: "2027-01" })),
+    ).toMatchObject({ status: 409 });
+    expect(saveMonthlyWorkerSurvey).not.toHaveBeenCalled();
+  });
+
+  it("午前3時に古い画面からの保存を拒否して本文を保持し、翌月分の保存を受け付ける", async () => {
+    vi.setSystemTime(new Date("2027-01-01T03:00:00+09:00"));
+    const input = { sendMonth: "2027-01", body: "1月のお手紙" };
+    expect(await actions.save(post({ ...input, version: "1" }))).toMatchObject({
+      status: 409,
+      data: { ...input, letterExpired: true },
+    });
+    expect(saveMonthlyWorkerLetter).not.toHaveBeenCalled();
+    await actions.save(
+      post({ sendMonth: "2027-02", version: "0", body: "2月のお手紙" }),
+    );
+    expect(saveMonthlyWorkerLetter).toHaveBeenCalledWith({
+      sendMonth: "2027-02",
+      version: 0,
+      body: "2月のお手紙",
+      updatedBy: "admin",
+    });
+  });
+});

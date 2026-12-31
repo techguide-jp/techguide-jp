@@ -1,8 +1,21 @@
-import { addMonths, formatMonthLabel } from "$lib/month";
+import { addMonths, currentJstMonth, formatMonthLabel } from "$lib/month";
 
 export const monthlyLetterAdminHref = "/admin/email-previews/monthly-letter";
 export const monthlyLetterMaxLength = 4000;
 export const monthlyLetterSubjectMaxLength = 200;
+export const monthlyLetterCutoffHour = 3;
+
+export const monthlyLetterEditPeriod = (now = new Date()) => {
+  // 本文の月替わりだけを日本時間の1日午前3時にずらす。設問は午前0時に確定する。
+  const settlementMonth = currentJstMonth(
+    new Date(now.getTime() - monthlyLetterCutoffHour * 60 * 60 * 1000),
+  );
+  return {
+    settlementMonth,
+    sendMonth: addMonths(settlementMonth, 1),
+    surveyMonth: addMonths(currentJstMonth(now), 1),
+  };
+};
 
 export const monthlyLetterSubmissionStatuses = [
   { value: "required", label: "未申請（精算対象あり）" },
