@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
+import { addMonths, formatMonthLabel } from "../../src/lib/month";
 import {
-  addMonths,
-  currentJstMonth,
-  formatMonthLabel,
-} from "../../src/lib/month";
-import { monthlyLetterEditPeriod } from "../../src/lib/monthlyLetter";
+  latestPublishedSurveyMonth,
+  monthlyLetterEditPeriod,
+} from "../../src/lib/monthlyLetter";
 import {
   defaultWorkerSurveyQuestions,
   partnerInterestQuestion,
@@ -79,6 +78,9 @@ test("次回のお手紙を管理者が保存でき、他の画面からの上�
   await expect(survey).toContainText(
     `ここで編集できるのは${formatMonthLabel(surveyMonth)}配信分です。`,
   );
+  await expect(survey).toContainText(
+    "設問は配信月の1日午前3時（日本時間）に確定します。",
+  );
   for (const question of [
     ...defaultWorkerSurveyQuestions.map(({ label }) => label),
     partnerInterestQuestion,
@@ -137,7 +139,7 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
   context,
   baseURL,
 }) => {
-  const month = currentJstMonth();
+  const month = latestPublishedSurveyMonth();
   const previous = addMonths(month, -1);
   const next = addMonths(month, 1);
   const question = "最近、大切にしている習慣はありますか？";
@@ -169,11 +171,15 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
   await expect(partnerEditor.getByLabel("質問文")).toHaveValue(
     partnerInterestQuestion,
   );
+  const partnerFormat = partnerEditor.getByLabel("回答形式");
+  await expect(partnerFormat).toBeVisible();
+  await expect(partnerFormat).toHaveText("単一選択（固定）");
+  await expect(partnerFormat).toBeDisabled();
   await partnerEditor.getByLabel("質問文").fill(partnerQuestion);
   await partnerEditor.getByLabel("必須・任意").selectOption("false");
   await survey.getByRole("button", { name: "設問を保存" }).click();
   await expect(survey.getByRole("status")).toHaveText(
-    "翌月配信分の設問を保存しました。",
+    `${formatMonthLabel(next)}配信分の設問を保存しました。`,
   );
   await page.reload();
   await expect(survey.getByText(question, { exact: false })).toBeVisible();
@@ -289,7 +295,7 @@ test("配信月別のアンケートを編集し、過去と当月の回答を�
 test("設問ごとに回答形式を設定し、単一選択と複数選択を保存・解除できる", async ({
   page,
 }) => {
-  const month = currentJstMonth();
+  const month = latestPublishedSurveyMonth();
   const next = addMonths(month, 1);
   await page.goto("/__e2e/login");
   await page.goto(letterPath);
@@ -311,7 +317,7 @@ test("設問ごとに回答形式を設定し、単一選択と複数選択を�
   await choices.fill("読書\n散歩\n料理");
   await survey.getByRole("button", { name: "設問を保存" }).click();
   await expect(survey.getByRole("status")).toHaveText(
-    "翌月配信分の設問を保存しました。",
+    `${formatMonthLabel(next)}配信分の設問を保存しました。`,
   );
   await page.reload();
   await expect(

@@ -74,6 +74,10 @@
   );
   let templatesDraft = $state(initialTemplates());
   let surveyDraft = $state(initialSurvey());
+  const surveyExpired = $derived(
+    (form && "surveyExpired" in form && form.surveyExpired === true) ||
+      surveyDraft.sendMonth !== data.surveyMonth,
+  );
   const initiallyEditingSurvey = () => Boolean(form?.surveyMessage);
   let surveyEditorOpen = $state(initiallyEditingSurvey());
   let submissionStatus = $state<MonthlyLetterSubmissionStatus>("required");
@@ -289,15 +293,12 @@
 >
   <h2 id="survey-preview">希望アンケートの設問</h2>
   <p class="survey-period">
-    {#if surveyDraft.sendMonth !== data.surveyMonth}
+    {#if surveyExpired}
       この設問は確定しました。入力を控えて画面を再読み込みしてください。
     {:else}
-      {#if data.surveyMonth !== data.sendMonth}
-        {formatMonthLabel(data.sendMonth)}配信分の設問は確定しました。
-      {/if}
       ここで編集できるのは{formatMonthLabel(
         data.surveyMonth,
-      )}配信分です。設問は配信月の1日午前0時（日本時間）に確定します。
+      )}配信分です。設問は配信月の1日午前{monthlyLetterCutoffHour}時（日本時間）に確定します。
     {/if}
   </p>
   <details class="survey-editor" bind:open={surveyEditorOpen}>
@@ -393,6 +394,14 @@
           />
         </label>
         <label class="profile-field">
+          <span>回答形式</span>
+          <select disabled>
+            <option value="single"
+              >{surveyQuestionFormats.single}（固定）</option
+            >
+          </select>
+        </label>
+        <label class="profile-field">
           <span>必須・任意</span>
           <select
             name="partnerQuestionRequired"
@@ -425,8 +434,7 @@
           {pendingAction}
           label="設問を保存"
           pendingLabel="保存中..."
-          disabled={pendingAction !== null ||
-            surveyDraft.sendMonth !== data.surveyMonth}
+          disabled={pendingAction !== null || surveyExpired}
         />
       </div>
       {#if form?.surveyMessage}

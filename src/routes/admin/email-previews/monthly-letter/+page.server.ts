@@ -1,4 +1,5 @@
 import { fail } from "@sveltejs/kit";
+import { formatMonthLabel } from "$lib/month";
 import {
   monthlyLetterEditPeriod,
   monthlyLetterMaxLength,
@@ -83,6 +84,7 @@ export const actions = {
     if (sendMonth !== monthlyLetterEditPeriod().surveyMonth) {
       return fail(409, {
         surveyInput,
+        surveyExpired: true,
         surveyMessage:
           "編集できる配信月が変わりました。画面を再読み込みしてください。",
       });
@@ -173,7 +175,9 @@ export const actions = {
           surveyMessage:
             "別の画面で設問が更新されました。入力を控えて再読み込みしてください。",
         });
-      return { surveyMessage: "翌月配信分の設問を保存しました。" };
+      return {
+        surveyMessage: `${formatMonthLabel(sendMonth)}配信分の設問を保存しました。`,
+      };
     } catch {
       return fail(500, {
         surveyInput,

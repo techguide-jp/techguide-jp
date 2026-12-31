@@ -5,9 +5,10 @@
   import WorkerPreferencesFields from "$lib/components/WorkerPreferencesFields.svelte";
   import { dismissOnBackdrop } from "$lib/dialogBackdrop";
   import { formatMonthLabel } from "$lib/month";
-  import type {
-    WorkerPreferencesInput,
-    WorkerPreferencesView,
+  import {
+    workerSurveyTitle,
+    type WorkerPreferencesInput,
+    type WorkerPreferencesView,
   } from "$lib/workerPreferences";
 
   let {
@@ -118,7 +119,7 @@
 >
   <header>
     <h2 id="monthly-preferences-heading" bind:this={heading} tabindex="-1">
-      今月のアンケート
+      {workerSurveyTitle(preferences.month)}
     </h2>
     <p class="ok">月次確定申請は完了しています。</p>
     <p id="monthly-preferences-description" class="muted">

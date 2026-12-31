@@ -1,9 +1,13 @@
 import { currentJstMonth } from "../../src/lib/month";
+import { latestPublishedSurveyMonth } from "../../src/lib/monthlyLetter";
 import { assignCompletedIssueMonth } from "./completionMonthCases";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { settlementSnapshotV1 } from "../fixtures/settlementSnapshotV1";
-import { defaultWorkerSurveyQuestions } from "../../src/lib/workerPreferences";
+import {
+  defaultWorkerSurveyQuestions,
+  workerSurveyTitle,
+} from "../../src/lib/workerPreferences";
 import { feedbackQuestions } from "../../src/lib/monthlyFeedback";
 const detail = "/settlements/2026-08/worker";
 const privateText = "本人専用の振り返り-秘密の識別文字列";
@@ -140,7 +144,9 @@ export const registerMonthlyFeedbackTests = (): void => {
         page.getByText(`${month} の稼働を確定して申請しました。`),
       ).toBeVisible();
       await expect(
-        page.getByRole("dialog", { name: "今月のアンケート" }),
+        page.getByRole("dialog", {
+          name: workerSurveyTitle(latestPublishedSurveyMonth()),
+        }),
       ).toBeVisible();
       await page
         .getByRole("button", { name: "変更なしで閉じる", exact: true })
@@ -210,7 +216,7 @@ export const registerMonthlyFeedbackTests = (): void => {
           0,
         );
         const [profile] =
-          await sql`SELECT availability_note, self_assignment_note, responses->2->>'answer' AS recent_interest_note, partner_interest FROM worker_profiles JOIN monthly_worker_survey_responses ON worker_login = login WHERE login = 'worker' AND send_month = ${currentJstMonth()}`;
+          await sql`SELECT availability_note, self_assignment_note, responses->2->>'answer' AS recent_interest_note, partner_interest FROM worker_profiles JOIN monthly_worker_survey_responses ON worker_login = login WHERE login = 'worker' AND send_month = ${latestPublishedSurveyMonth()}`;
         expect(profile).toMatchObject({
           availability_note: "既存の平日夜",
           self_assignment_note: "既存の開発希望",
@@ -281,7 +287,7 @@ export const registerMonthlyFeedbackTests = (): void => {
               privateReflection: "書換",
               preferencesVersion: "0",
               partnerInterest: "interested",
-              surveyMonth: currentJstMonth(),
+              surveyMonth: latestPublishedSurveyMonth(),
               surveyVersion: "0",
               answer: "不正な変更",
             },

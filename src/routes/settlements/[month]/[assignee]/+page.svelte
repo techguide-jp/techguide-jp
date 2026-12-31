@@ -18,7 +18,10 @@
     formatYen,
   } from "$lib/format";
   import { workerPayoutAccountHref } from "$lib/workerProfileRoute";
-  import { workerSurveyEntryHref } from "$lib/workerPreferences";
+  import {
+    workerSurveyEntryHref,
+    workerSurveyTitle,
+  } from "$lib/workerPreferences";
   import {
     settlementAmountLabel,
     settlementSourceLabel,
@@ -114,6 +117,7 @@
       data.month,
       data.assignee,
       submission?.submittedAt ?? null,
+      data.preferences?.month,
       data.preferences?.surveyVersion ?? null,
     ]),
   );
@@ -170,12 +174,13 @@
 {/if}
 
 {#if unansweredSurvey}
+  {@const surveyTitle = workerSurveyTitle(unansweredSurvey.month)}
   <section class="panel" aria-labelledby="monthly-survey-next-step">
-    <h2 id="monthly-survey-next-step">今月のアンケートが未回答です</h2>
+    <h2 id="monthly-survey-next-step">{surveyTitle}が未回答です</h2>
     <a
       class="button primary"
       href={workerSurveyEntryHref(unansweredSurvey.month)}
-      bind:this={surveyLink}>今月のアンケートに回答する</a
+      bind:this={surveyLink}>{surveyTitle}に回答する</a
     >
   </section>
 {/if}

@@ -3,7 +3,7 @@ import {
   outdatedPreferencesFormMessage,
   readPreferencesInput,
 } from "$lib/workerPreferences";
-import { currentJstMonth } from "$lib/month";
+import { latestPublishedSurveyMonth } from "$lib/monthlyLetter";
 import {
   loadPreferencesForViewer,
   updateOwnPreferences,
@@ -28,8 +28,8 @@ export const load = async (event) => {
   if (!user.isAdmin && user.login !== login) {
     throw redirect(303, "/work");
   }
-  const currentMonth = currentJstMonth();
-  const surveyMonth = event.url.searchParams.get("surveyMonth") ?? currentMonth;
+  const latestMonth = latestPublishedSurveyMonth();
+  const surveyMonth = event.url.searchParams.get("surveyMonth") ?? latestMonth;
   if (!isPublishedWorkerSurveyMonth(surveyMonth)) {
     error(404, "この月のアンケートは公開されていません。");
   }
@@ -55,7 +55,8 @@ export const load = async (event) => {
           adminNoteUpdatedAt: null,
         },
     preferences,
-    surveyMonths: [...new Set([currentMonth, surveyMonth, ...answeredMonths])]
+    surveyMonths: [...new Set([latestMonth, surveyMonth, ...answeredMonths])]
+      .filter((month) => month <= latestMonth)
       .sort()
       .reverse(),
     payoutAccount,
@@ -72,8 +73,12 @@ export const actions = {
       await event.request.formData(),
     );
     const surveyMonth =
-      event.url.searchParams.get("surveyMonth") ?? currentJstMonth();
-    if (!preferencesInput || preferencesInput.month !== surveyMonth)
+      event.url.searchParams.get("surveyMonth") ?? latestPublishedSurveyMonth();
+    if (
+      !preferencesInput ||
+      preferencesInput.month !== surveyMonth ||
+      !isPublishedWorkerSurveyMonth(surveyMonth)
+    )
       return fail(409, {
         scope: "preferences",
         message: outdatedPreferencesFormMessage,

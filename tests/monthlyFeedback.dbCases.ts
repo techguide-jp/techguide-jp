@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { addMonths, currentJstMonth } from "$lib/month";
+import { addMonths } from "$lib/month";
+import { latestPublishedSurveyMonth } from "$lib/monthlyLetter";
 import { db, postgresClient } from "$lib/server/db/client";
 import {
   auditLogs,
@@ -31,7 +32,7 @@ const feedback = {
   version: 0,
 };
 const preferences = {
-  month: currentJstMonth(),
+  month: latestPublishedSurveyMonth(),
   surveyVersion: 0,
   partnerInterest: "not_interested" as const,
   version: 0,

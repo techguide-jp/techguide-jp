@@ -1,4 +1,5 @@
-import { currentJstMonth, isMonthString } from "$lib/month";
+import { currentJstMonth, formatMonthLabel, isMonthString } from "$lib/month";
+import { latestPublishedSurveyMonth } from "$lib/monthlyLetter";
 
 export const workerPreferencesEntryHref = "/work/preferences";
 export const workerPreferencesAnchor = "preferences-heading";
@@ -12,7 +13,10 @@ export const isWorkerSurveyEntryHref = (path: string) =>
     isMonthString(path.slice(workerPreferencesEntryHref.length + 1)));
 
 export const isPublishedWorkerSurveyMonth = (month: string) =>
-  isMonthString(month) && month <= currentJstMonth();
+  isMonthString(month) && month <= latestPublishedSurveyMonth();
+
+export const workerSurveyTitle = (month: string) =>
+  `${month === currentJstMonth() ? "今月" : formatMonthLabel(month)}のアンケート`;
 
 export const surveyQuestionFormats = {
   text: "自由記述",
