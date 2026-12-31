@@ -1,6 +1,6 @@
 import { fail } from "@sveltejs/kit";
-import { addMonths, currentJstMonth } from "$lib/month";
 import {
+  monthlyLetterEditPeriod,
   monthlyLetterMaxLength,
   monthlyLetterSubjectMaxLength,
 } from "$lib/monthlyLetter";
@@ -31,16 +31,14 @@ import {
 
 export const load: PageServerLoad = async (event) => {
   requireAdmin(event);
-  const settlementMonth = currentJstMonth();
-  const sendMonth = addMonths(settlementMonth, 1);
+  const period = monthlyLetterEditPeriod();
   const [letter, templates, survey] = await Promise.all([
-    getMonthlyWorkerLetter(sendMonth),
+    getMonthlyWorkerLetter(period.sendMonth),
     getMonthlyLetterTemplates(),
-    getMonthlyWorkerSurvey(sendMonth),
+    getMonthlyWorkerSurvey(period.surveyMonth),
   ]);
   return {
-    sendMonth,
-    settlementMonth,
+    ...period,
     previewOrigin: env.appOrigin ?? event.url.origin,
     previewHasReplyTo: Boolean(env.emailReplyTo),
     letter,
@@ -82,7 +80,7 @@ export const actions = {
       }),
     };
 
-    if (sendMonth !== addMonths(currentJstMonth(), 1)) {
+    if (sendMonth !== monthlyLetterEditPeriod().surveyMonth) {
       return fail(409, {
         surveyInput,
         surveyMessage:
@@ -256,10 +254,11 @@ export const actions = {
     const body = String(form.get("body") ?? "");
     const sendMonth = String(form.get("sendMonth") ?? "");
     const version = Number(form.get("version") ?? "invalid");
-    if (sendMonth !== addMonths(currentJstMonth(), 1)) {
+    if (sendMonth !== monthlyLetterEditPeriod().sendMonth) {
       return fail(409, {
         message:
-          "編集できる配信月が変わりました。入力を控えて画面を再読み込みしてください。",
+          "本文の保存期限を過ぎました。入力を控えて画面を再読み込みしてください。",
+        letterExpired: true,
         body,
         sendMonth,
       });

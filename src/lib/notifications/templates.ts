@@ -6,10 +6,11 @@ import { markdownInline } from "$lib/markdownInline";
 import {
   defaultMonthlyLetterTemplates,
   monthlyLetterAdminHref,
+  monthlyLetterCutoffHour,
   monthlyLetterVariableValues,
   renderMonthlyLetterTemplate,
 } from "$lib/monthlyLetter";
-import { addMonths } from "$lib/month";
+import { addMonths, formatMonthLabel } from "$lib/month";
 import { workerSurveyEntryHref } from "$lib/workerPreferences";
 
 const escapeHtml = (value: string): string =>
@@ -292,8 +293,8 @@ const buildEmailContent = (
     return {
       subject: `【TechGuide】${month}の作業者向けのお手紙が未記入です`,
       greeting: "TechGuide管理者のみなさま",
-      introduction: `${month}に配信する作業者向けのお手紙が未記入です。月初の配信までに本文を保存してください。空欄のままの場合は共通設定のデフォルト文を配信します。`,
-      actionLabel: "翌月配信のお手紙を書く",
+      introduction: `作業者向けのお手紙が未記入です。${formatMonthLabel(input.month)}1日午前${monthlyLetterCutoffHour}時（日本時間）までに本文を保存してください。空欄のままの場合は共通設定のデフォルト文を配信します。`,
+      actionLabel: "次回配信のお手紙を書く",
       actionPath: monthlyLetterAdminHref,
       details: [],
     };
