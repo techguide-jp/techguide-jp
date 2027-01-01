@@ -5,6 +5,7 @@ import {
   monthlyLetterMaxLength,
   monthlyLetterSubjectMaxLength,
 } from "$lib/monthlyLetter";
+import { readLetterImage } from "$lib/server/notifications/monthlyLetterImage";
 import { requireAdmin } from "$lib/server/auth/guards";
 import { env } from "$lib/server/env";
 import {
@@ -287,7 +288,21 @@ export const actions = {
     }
 
     try {
+      const current =
+        version > 0 ? await getMonthlyWorkerLetter(sendMonth) : null;
+      const result = readLetterImage(form, current?.image ?? null);
+      if ("error" in result)
+        return fail(400, { message: result.error, body, sendMonth, version });
+      if (result.image && !body.trim()) {
+        return fail(400, {
+          message: "画像を載せる場合は本文も入力してください。",
+          body,
+          sendMonth,
+          version,
+        });
+      }
       const saved = await saveMonthlyWorkerLetter({
+        image: result.image,
         sendMonth,
         body: body.replace(/\r\n?/g, "\n").trim(),
         updatedBy: admin.login,

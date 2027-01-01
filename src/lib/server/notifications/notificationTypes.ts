@@ -1,3 +1,4 @@
+import type { MonthlyLetterImage } from "$lib/monthlyLetterImage";
 import type {
   MonthlyLetterSubmissionStatus,
   MonthlyLetterTemplates,
@@ -34,6 +35,7 @@ export type SettlementNotificationInput = {
   hasPaymentNotice?: boolean;
   supplementalPaymentId?: string;
   monthlyLetterBody?: string;
+  monthlyLetterImage?: MonthlyLetterImage & { version: number };
   monthlyLetterTemplates?: MonthlyLetterTemplates;
   monthlySubmissionStatus?: MonthlyLetterSubmissionStatus;
 };

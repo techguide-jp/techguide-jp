@@ -119,6 +119,9 @@ export const runSettlementMaintenance = async (
       taxExcludedYen: summary?.taxExcludedYen ?? 0,
       taxIncludedYen: summary?.taxIncludedYen ?? 0,
       monthlyLetterBody: letter?.body,
+      monthlyLetterImage: letter?.image
+        ? { ...letter.image, version: letter.version }
+        : undefined,
       monthlyLetterTemplates,
       monthlySubmissionStatus,
     });

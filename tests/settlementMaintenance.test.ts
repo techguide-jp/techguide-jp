@@ -131,6 +131,8 @@ describe("runSettlementMaintenance", () => {
       );
       vi.mocked(getMonthlyWorkerLetter).mockResolvedValue({
         body: "今月のお手紙",
+        image: { data: "sample", alt: "近況" },
+        version: 2,
       } as never);
       const prepared = {
         mode: "resend" as const,
@@ -165,6 +167,7 @@ describe("runSettlementMaintenance", () => {
           type: "monthly_submission_reminder",
           month: "2026-08",
           monthlyLetterBody: "今月のお手紙",
+          monthlyLetterImage: { data: "sample", alt: "近況", version: 2 },
           monthlyLetterTemplates: templates,
         }),
       );

@@ -18,6 +18,7 @@ const before = new Date("2026-12-31T17:59:59.999Z");
 const published = new Date("2026-12-31T18:00:00Z");
 const reader = {
   displayName: "テスト読者",
+  image: null,
   body: "{名前}さん（{GitHubユーザー名}）へ。{対象月}を振り返る{配信月}のお手紙です。",
   answered: false,
 };
@@ -42,6 +43,7 @@ describe("ログインした本人のお手紙", () => {
       letter: {
         month: "2027-01",
         answered: false,
+        image: null,
         body: "テスト読者さん（reader）へ。2026年12月を振り返る2027年1月のお手紙です。",
       },
     });
@@ -83,6 +85,7 @@ describe("ログインした本人のお手紙", () => {
     expect(data?.letter).toEqual({
       month: "2026-12",
       body: "申請済み",
+      image: null,
       answered: true,
     });
     expect(loadSettlementMonth).toHaveBeenCalledWith("2026-11", {

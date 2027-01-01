@@ -1,0 +1,1 @@
+ALTER TABLE "monthly_worker_letters" ADD COLUMN "image" jsonb;

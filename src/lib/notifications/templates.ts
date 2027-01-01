@@ -2,6 +2,7 @@ import type {
   NotificationMessage,
   SettlementNotificationInput,
 } from "$lib/server/notifications/notificationTypes";
+import { letterImageId } from "$lib/monthlyLetterImage";
 import { readLetterBlocks } from "$lib/letterBlocks";
 import { markdownInline } from "$lib/markdownInline";
 import {
@@ -321,6 +322,10 @@ export const buildSettlementNotification = (
     : `${detailUrl}/notice`;
   const content = buildEmailContent(input);
   const letter = content.letter ? renderLetterBody(content.letter) : undefined;
+  const image =
+    letter && input.type === "monthly_submission_reminder"
+      ? input.monthlyLetterImage
+      : undefined;
   const actionUrl = content.actionPath
     ? `${origin}${content.actionPath}`
     : detailUrl;
@@ -337,6 +342,7 @@ export const buildSettlementNotification = (
   const text = [
     `${content.greeting}\n`,
     content.appreciation,
+    image?.alt ? `［画像］${image.alt}` : "",
     letter?.text,
     content.introduction,
     content.showSettlementAction ? `${settlementLabel}\n${detailUrl}` : "",
@@ -361,7 +367,10 @@ export const buildSettlementNotification = (
   const appreciationHtml = content.appreciation
     ? `<p style="margin:0 0 16px;font-size:15px;">${escapeHtml(content.appreciation)}</p>`
     : "";
-  const letterHtml = letter?.html ?? "";
+  const imageHtml = image
+    ? `<img src="cid:${letterImageId(addMonths(input.month, 1), image.version)}" alt="${escapeHtml(image.alt)}" width="592" style="display:block;width:100%;max-width:592px;height:auto;margin:0 0 20px;border-radius:8px;">`
+    : "";
+  const letterHtml = imageHtml + (letter?.html ?? "");
   const settlementHtml = content.showSettlementAction
     ? `<p style="margin:0 0 12px;">${emailActionButton(detailUrl, settlementLabel)}</p>`
     : "";

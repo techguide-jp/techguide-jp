@@ -1,3 +1,4 @@
+import { previewLetterImage } from "$lib/monthlyLetterImage";
 import { isMonthString } from "$lib/month";
 import { latestPublishedLetterMonth } from "$lib/monthlyLetter";
 import { getMonthlyWorkerSurvey } from "$lib/server/workers/workerPreferencesRepository";
@@ -38,8 +39,11 @@ export const loadMonthlyLetterHistory = async (
   ]);
   if (!message) return null;
   // 元メールを再生成しない。履歴のプレビュー内では外部通信とリンク操作をさせない。
-  const preview = message.html.trim()
-    ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>body {margin:0;overflow-wrap:anywhere} a {pointer-events:none}</style>${sanitizeEmailPreviewHtml(message.html).replace(/\s+href\s*=\s*(?:"[^"]*"|'[^']*'|[^ >]+)/gi, ' aria-disabled="true"')}`
+  const html = letter?.image
+    ? previewLetterImage(message.html, selected, letter.version, letter.image)
+    : message.html;
+  const preview = html.trim()
+    ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>body {margin:0;overflow-wrap:anywhere} a {pointer-events:none}</style>${sanitizeEmailPreviewHtml(html).replace(/\s+href\s*=\s*(?:"[^"]*"|'[^']*'|[^ >]+)/gi, ' aria-disabled="true"')}`
     : null;
   return {
     months,

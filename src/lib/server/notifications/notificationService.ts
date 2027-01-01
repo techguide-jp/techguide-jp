@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import { Resend } from "resend";
+import { addMonths } from "$lib/month";
+import {
+  letterImageId,
+  letterImageReference,
+  previewLetterImage,
+} from "$lib/monthlyLetterImage";
+import { getMonthlyWorkerLetter } from "./monthlyLetterRepository";
 import type { EmailDelivery } from "$lib/server/db/schema";
 import { env } from "$lib/server/env";
 import {
@@ -33,9 +40,12 @@ type PreparedPreview = {
   entries: Array<Parameters<typeof saveEmailPreview>[0]>;
 };
 
+// 月初の一斉配信では取得済みの画像を使い回し、宛先別のDB書き込みには含めない。
+type PreparedImage = { contentId: string; data: string };
+
 export type PreparedSettlementNotification =
   | PreparedPreview
-  | { mode: "resend"; write: PreparedNotificationWrite };
+  | { mode: "resend"; write: PreparedNotificationWrite; image?: PreparedImage };
 
 const recipientLogins = (input: SettlementNotificationInput): string[] =>
   input.type === "settlement_submitted" ||
@@ -102,7 +112,14 @@ export const prepareSettlementNotification = async (
           subject: message.subject,
         },
         text: message.text,
-        html: message.html,
+        html: input.monthlyLetterImage
+          ? previewLetterImage(
+              message.html,
+              addMonths(input.month, 1),
+              input.monthlyLetterImage.version,
+              input.monthlyLetterImage,
+            )
+          : message.html,
       })),
     };
   }
@@ -141,6 +158,15 @@ export const prepareSettlementNotification = async (
   });
   return {
     mode: "resend",
+    image: input.monthlyLetterImage
+      ? {
+          contentId: letterImageId(
+            addMonths(input.month, 1),
+            input.monthlyLetterImage.version,
+          ),
+          data: input.monthlyLetterImage.data,
+        }
+      : undefined,
     write: {
       eventId: randomUUID(),
       eventKey: buildNotificationEventKey(input),
@@ -218,7 +244,10 @@ export const classifyResendError = (errorName: string): "failed" | "unknown" =>
     ? "unknown"
     : "failed";
 
-const sendClaimedDelivery = async (delivery: EmailDelivery): Promise<void> => {
+const sendClaimedDelivery = async (
+  delivery: EmailDelivery,
+  prepared?: PreparedImage,
+): Promise<void> => {
   if (delivery.status !== "sending" || !delivery.recipientEmail) return;
   if (!env.resendApiKey || !env.emailFrom) {
     await markDeliveryResult({
@@ -227,6 +256,34 @@ const sendClaimedDelivery = async (delivery: EmailDelivery): Promise<void> => {
       errorCode: "resend_not_configured",
     });
     return;
+  }
+  const reference = letterImageReference(delivery.htmlBody);
+  let attachment;
+  if (reference) {
+    // 再試行でも最初の送信と同じ確定版に限定する。画像が取得できないときは送信前に止める。
+    let data =
+      prepared?.contentId === reference.contentId ? prepared.data : null;
+    if (!data) {
+      const letter = await getMonthlyWorkerLetter(reference.month).catch(
+        () => null,
+      );
+      if (letter?.version === reference.version && letter.image)
+        data = letter.image.data;
+    }
+    if (!data) {
+      await markDeliveryResult({
+        id: delivery.id,
+        status: "failed",
+        errorCode: "letter_image_unavailable",
+      });
+      return;
+    }
+    attachment = {
+      filename: `letter-${reference.month}.jpg`,
+      content: data,
+      contentType: "image/jpeg",
+      contentId: reference.contentId,
+    };
   }
   const recipientEmail = delivery.recipientEmail;
   try {
@@ -237,6 +294,7 @@ const sendClaimedDelivery = async (delivery: EmailDelivery): Promise<void> => {
         subject: delivery.subject,
         text: delivery.textBody,
         html: delivery.htmlBody,
+        ...(attachment ? { attachments: [attachment] } : {}),
         ...(env.emailReplyTo ? { replyTo: env.emailReplyTo } : {}),
       },
       {
@@ -268,10 +326,11 @@ const sendClaimedDelivery = async (delivery: EmailDelivery): Promise<void> => {
 const dispatchPersistedDelivery = async (
   id: string,
   expectedStatus: "pending" | "failed",
+  image?: PreparedImage,
 ): Promise<boolean> => {
   const claimed = await claimEmailDelivery(id, expectedStatus);
   if (!claimed) return false;
-  await sendClaimedDelivery(claimed);
+  await sendClaimedDelivery(claimed, image);
   return true;
 };
 
@@ -286,7 +345,13 @@ export const dispatchPreparedNotification = async (
     }
     if (options.paceDeliveries) {
       for (const candidate of prepared.write.deliveries) {
-        if (await dispatchPersistedDelivery(candidate.id, "pending")) {
+        if (
+          await dispatchPersistedDelivery(
+            candidate.id,
+            "pending",
+            prepared.image,
+          )
+        ) {
           // 月次の一斉通知でAPIの送信レート上限に達しにくくする。
           await setTimeout(150);
         }
@@ -294,7 +359,11 @@ export const dispatchPreparedNotification = async (
     } else {
       await Promise.all(
         prepared.write.deliveries.map(async (candidate) => {
-          await dispatchPersistedDelivery(candidate.id, "pending");
+          await dispatchPersistedDelivery(
+            candidate.id,
+            "pending",
+            prepared.image,
+          );
         }),
       );
     }
@@ -343,6 +412,11 @@ export const retryEmailDelivery = async (
   }
   const updated = await getEmailDelivery(id);
   if (updated?.status === "accepted") return { ok: true };
+  if (updated?.errorCode === "letter_image_unavailable")
+    return {
+      ok: false,
+      message: "送信時のお手紙の画像を確認できず、送信を中止しました。",
+    };
   return updated?.status === "unknown"
     ? {
         ok: false,

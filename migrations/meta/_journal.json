@@ -141,6 +141,13 @@
       "when": 1798752245047,
       "tag": "0019_worker_collaborations",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798762918752,
+      "tag": "0020_monthly_letter_image",
+      "breakpoints": true
     }
   ]
 }
