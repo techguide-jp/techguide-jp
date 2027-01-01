@@ -11,7 +11,7 @@
     <p>ログイン後に、月次アンケートに回答できます。</p>
   {:else if data.returnTo.startsWith("/work/")}
     <p>ログイン後に、依頼された案件を表示します。</p>
-  {:else if data.returnTo !== "/work"}
+  {:else if data.returnTo !== "/work" && data.returnTo !== "/"}
     <p>ログイン後に、リンク先の画面を表示します。</p>
   {/if}
   <a

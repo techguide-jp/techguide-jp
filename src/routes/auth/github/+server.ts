@@ -14,7 +14,7 @@ export const GET = async ({ cookies, url: requestUrl }) => {
   if (requestUrl.origin !== appOrigin) {
     throw redirect(
       303,
-      `${appOrigin}/auth/github?returnTo=${encodeURIComponent(safeLoginReturn(requestUrl.searchParams.get("returnTo")))}`,
+      `${appOrigin}/auth/github?returnTo=${encodeURIComponent(safeLoginReturn(requestUrl.searchParams.get("returnTo") ?? "/"))}`,
       { external: [appOrigin] },
     );
   }
@@ -22,7 +22,7 @@ export const GET = async ({ cookies, url: requestUrl }) => {
   const { state, url } = createGithubAuthorization(appOrigin);
   cookies.set(
     loginReturnCookieName,
-    safeLoginReturn(requestUrl.searchParams.get("returnTo")),
+    safeLoginReturn(requestUrl.searchParams.get("returnTo") ?? "/"),
     {
       path: "/",
       httpOnly: true,

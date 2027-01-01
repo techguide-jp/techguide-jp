@@ -834,3 +834,82 @@ export type UserNotificationContact =
 export type EmailNotificationEvent =
   typeof emailNotificationEvents.$inferSelect;
 export type EmailDelivery = typeof emailDeliveries.$inferSelect;
+import type {
+  Campaign,
+  Application,
+  Report,
+  Discussion,
+  Message,
+  Order,
+  State,
+} from "$lib/reviews/model";
+
+const recordFields = () => ({
+  id: uuid("id").defaultRandom().primaryKey(),
+  version: integer("version").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+export const reviewCampaigns = pgTable("review_campaigns", {
+  ...recordFields(),
+  author: text("author").notNull(),
+  state: text("state").$type<"draft" | "open" | "closed">().notNull(),
+  terms: jsonb("terms").$type<Campaign>().notNull(),
+});
+
+export const reviewTasks = pgTable(
+  "review_tasks",
+  {
+    ...recordFields(),
+    campaignId: uuid("campaign_id")
+      .references(() => reviewCampaigns.id)
+      .notNull(),
+    login: text("login").notNull(),
+    // 0 は応募とレビュー。提出後の提案番号ごとに開発を別の依頼として登録する。
+    proposal: integer("proposal").notNull().default(0),
+    application: jsonb("application").$type<Application>().notNull(),
+    state: text("state").$type<State>().notNull().default("applied"),
+    slot: text("slot"),
+    terms: jsonb("terms").$type<Order>(),
+    issuedBy: text("issued_by"),
+    repository: text("repository"),
+    issueNumber: integer("issue_number"),
+    issueNode: text("issue_node"),
+    projectItemId: text("project_item_id"),
+    report: jsonb("report").$type<Report>(),
+    discussions: jsonb("discussions")
+      .$type<Discussion[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    thanks: text("thanks"),
+  },
+  (t) => [
+    uniqueIndex("review_task_key").on(t.campaignId, t.login, t.proposal),
+    uniqueIndex("review_task_slot").on(t.campaignId, t.slot),
+    uniqueIndex("review_task_issue").on(t.repository, t.issueNumber),
+    index("review_task_owner").on(t.login),
+  ],
+);
+export type ReviewTask = typeof reviewTasks.$inferSelect;
+export type ReviewCampaign = typeof reviewCampaigns.$inferSelect;
+
+export const homeThreads = pgTable(
+  "home_threads",
+  {
+    ...recordFields(),
+    login: text("login").notNull(),
+    topic: text("topic").notNull(),
+    subject: text("subject").notNull(),
+    reaction: text("reaction"),
+    messages: jsonb("messages").$type<Message[]>().notNull(),
+    unreadBy: text("unread_by").$type<"member" | "admin" | null>(),
+  },
+  (t) => [
+    uniqueIndex("home_reaction_key").on(t.login, t.topic, t.reaction),
+    index("home_thread_owner").on(t.login, t.updatedAt),
+  ],
+);

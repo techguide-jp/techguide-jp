@@ -92,7 +92,7 @@ export const getProjectClientRuntimeHealth =
     e2eFixtureMode: env.e2eTestMode,
   });
 
-const fetchProjectFields = async (): Promise<{
+export const fetchProjectFields = async (): Promise<{
   projectId: string;
   fields: GraphQLFieldNode[];
 }> => {
@@ -231,7 +231,10 @@ const fetchAllProjectItems = async (): Promise<{
 
 const fetchProjectIssuesFresh = async (): Promise<ProjectIssuesResult> => {
   if (env.e2eTestMode) {
-    return e2eProjectIssues();
+    const data = e2eProjectIssues();
+    const { reviewFixtures } = await import("$lib/server/reviews/fixtures");
+    data.issues.push(...(await reviewFixtures()));
+    return data;
   }
 
   const project = await fetchAllProjectItems();

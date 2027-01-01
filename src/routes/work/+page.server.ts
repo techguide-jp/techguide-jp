@@ -1,3 +1,4 @@
+import { needsReviewPage, listTasks } from "$lib/server/reviews/repository";
 import { cancelWorkLogChange } from "$lib/server/work/changeRequestCancellation";
 import { fail } from "@sveltejs/kit";
 import { requireUser } from "$lib/server/auth/guards";
@@ -61,6 +62,9 @@ export const load = async (event) => {
     getWorkerSurveyProfile(user.login, surveyMonth),
     hasPublishedLetter(surveyMonth),
   ]);
+  const reviewOrders = (await listTasks({ login: user.login })).filter(
+    (t) => t.issueNumber && (!t.proposal || t.state !== "accepted"),
+  );
   const sessionIds = new Set(sessions.map((session) => session.id));
 
   return {
@@ -69,7 +73,17 @@ export const load = async (event) => {
     hasLetter,
     answered: !!survey?.response,
     projectFetchError,
-    issues: issues.filter((issue) => issue.assignees.includes(user.login)),
+    reviewOrders: reviewOrders.filter(
+      (t) => !["completed", "declined"].includes(t.state),
+    ),
+    issues: issues.filter(
+      (issue) =>
+        issue.assignees.includes(user.login) &&
+        !reviewOrders.some(
+          (t) =>
+            t.issueNumber === issue.number && t.repository === issue.repository,
+        ),
+    ),
     openSessions,
     sessions: applyApprovedChangeRequests(sessions, requests).filter(
       (session) => sessionIds.has(session.id),
@@ -116,8 +130,11 @@ export const actions = {
         message: projectFetchErrorMessage(error),
       }));
     if (!projectResult.ok) return fail(503, { message: projectResult.message });
+    const form = await event.request.formData();
+    if (await needsReviewPage(form))
+      return fail(409, { message: "ホームの依頼から操作してください。" });
     const result = await startIssueWork(
-      await event.request.formData(),
+      form,
       projectResult.result.issues,
       user.login,
     );
@@ -167,8 +184,11 @@ export const actions = {
         message: projectFetchErrorMessage(error),
       }));
     if (!projectResult.ok) return fail(503, { message: projectResult.message });
+    const form = await event.request.formData();
+    if (await needsReviewPage(form))
+      return fail(409, { message: "ホームの依頼から操作してください。" });
     const result = await reportIssueCompletion(
-      await event.request.formData(),
+      form,
       projectResult.result.issues,
       user.login,
     );
@@ -187,8 +207,11 @@ export const actions = {
     const project = await fetchProjectIssuesForPage();
     if (project.projectFetchError)
       return fail(503, { message: project.projectFetchError });
+    const form = await event.request.formData();
+    if (await needsReviewPage(form))
+      return fail(409, { message: "ホームの依頼から操作してください。" });
     const result = await withdrawIssueCompletion(
-      await event.request.formData(),
+      form,
       project.issues,
       user.login,
     );

@@ -163,7 +163,13 @@
   />
 {/if}
 
-{#if !data.issues.length && !data.openSessions.length && !data.projectFetchError}
+{#if data.reviewOrders.length}<section class="panel">
+    <h2>レビューと開発の依頼</h2>
+    {#each data.reviewOrders as task (task.id)}<p>
+        <a href={"/reviews/tasks/" + task.id}>{task.terms?.title} を開く →</a>
+      </p>{/each}
+  </section>{/if}
+{#if !data.reviewOrders.length && !data.issues.length && !data.openSessions.length && !data.projectFetchError}
   <section class="panel welcome">
     <h2>現在、担当の案件はありません</h2>
     {#if data.answered}

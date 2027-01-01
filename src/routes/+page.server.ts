@@ -1,8 +1,3 @@
-import { redirect } from "@sveltejs/kit";
-
-export const load = async ({ locals }) => {
-  if (locals.user) {
-    throw redirect(303, "/work");
-  }
-  throw redirect(303, "/login");
-};
+import { loadHome, threadAction } from "$lib/server/reviews/home";
+export const load = loadHome;
+export const actions = { default: (event) => threadAction(event, false) };

@@ -1,3 +1,4 @@
+@import "./lib/styles/reviews.css";
 @import "tailwindcss";
 @import "./lib/styles/forms.css";
 @import "./lib/styles/layout.css";

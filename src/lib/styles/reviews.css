@@ -1,0 +1,366 @@
+.tg {
+  color: #102335;
+  --line: #cedde2;
+  --green: #007569;
+  --muted: #456276;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.tg * {
+  min-width: 0;
+}
+.tg h1,
+.tg h2,
+.tg h3 {
+  margin: 0;
+  line-height: 1.42;
+  letter-spacing: -0.025em;
+}
+.tg h1 {
+  font-size: clamp(1.6rem, 3.2vw, 2.18rem);
+  font-weight: 850;
+}
+.tg h2 {
+  font-size: 1.32rem;
+  font-weight: 800;
+}
+.tg h3 {
+  font-size: 1.1rem;
+}
+.tg small,
+.tg .sub {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.tg a,
+.tg .plain {
+  color: var(--green);
+  font-weight: 700;
+  text-underline-offset: 4px;
+  text-decoration: underline;
+}
+.tg button,
+.tg summary {
+  cursor: pointer;
+}
+.tg button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.tg :focus-visible {
+  outline: 3px solid #168777;
+  outline-offset: 3px;
+}
+.tg .copy {
+  white-space: pre-wrap;
+}
+.tg .stack,
+.tg.stack,
+.tg .tg-action {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tg .tg-action {
+  gap: 9px;
+}
+.tg .spread,
+.tg .row,
+.tg .plain,
+.tg .btn,
+.tg .tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tg .spread {
+  justify-content: space-between;
+}
+.tg .cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.tg .half {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.tg .box {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+}
+.tg .light {
+  background: #e5f7f0;
+  border-color: #c8ebe0;
+}
+.tg .line {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.tg .btn {
+  background: var(--green);
+  color: white;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 9px 16px;
+  min-height: 44px;
+  justify-content: center;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  text-decoration: none;
+}
+.tg .btn.alt {
+  color: var(--green);
+  background: white;
+  border-color: #6d9f99;
+}
+.tg .btn:hover:not(:disabled) {
+  background: #005c52;
+  color: white;
+}
+.tg .btn.link,
+.tg .plain {
+  min-height: 36px;
+  font-weight: 700;
+  background: transparent;
+  color: var(--green);
+  padding: 3px 0;
+  border: none;
+  width: fit-content;
+}
+.tg .btn.link:hover:not(:disabled),
+.tg .plain:hover {
+  color: #004a43;
+  background: #e7f8f3;
+}
+.tg .btn[aria-pressed="true"] {
+  background: #d1f7ea;
+  color: #005e51;
+  padding-inline: 8px;
+}
+.tg .tag,
+.tg .num {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #006459;
+  background: #e1f5ee;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.tg .num {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+}
+.tg .info {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+}
+.tg .stack.tight {
+  gap: 8px;
+}
+.tg label {
+  font-weight: 650;
+  display: grid;
+  gap: 6px;
+}
+.tg :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+  width: 100%;
+  max-width: 100%;
+}
+.tg summary {
+  font-weight: 750;
+  padding: 6px 0;
+}
+.tg details[open] > summary {
+  margin-bottom: 8px;
+}
+.tg .bad,
+.tg .ok {
+  font-size: 0.9rem;
+  color: #973824;
+}
+.tg .ok {
+  color: #006459;
+}
+.tg-icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+.tg-dialog {
+  margin: auto;
+  position: fixed;
+  max-width: min(580px, calc(100vw - 24px));
+  width: 100%;
+  padding: 24px;
+  border-radius: 16px;
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid #cbdad8;
+  background: #fff;
+}
+.tg-dialog::backdrop {
+  background: rgb(11 33 43 / 45%);
+}
+body:has(.tg-dialog[open]) {
+  overflow: hidden;
+}
+.tg .thumb {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.tg .pill {
+  min-height: 40px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #f3f7fa;
+  color: #445e6b;
+  font-weight: 650;
+}
+.tg .pill[aria-pressed="true"] {
+  background: #d9f3ea;
+  color: #006455;
+  box-shadow: inset 0 0 0 1.5px #008778;
+}
+.tg .money {
+  color: #006f62;
+  font-size: 1.55rem;
+  font-weight: 800;
+}
+.tg .msg {
+  background: #f1f6f8;
+  padding: 12px;
+  border-radius: 10px;
+}
+.tg .msg.mine {
+  background: #e5f7f0;
+}
+@media (max-width: 850px) {
+  .tg .cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 540px) {
+  .tg .box,
+  .tg-dialog {
+    padding: 15px;
+  }
+  .tg .half {
+    grid-template-columns: 1fr;
+  }
+  .tg .smallrow {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .tg .smallrow > * {
+    width: 100%;
+  }
+  .tg h2 {
+    font-size: 1.14rem;
+  }
+  .tg .info {
+    grid-template-columns: 29px 1fr;
+    gap: 8px;
+  }
+  .tg .num {
+    width: 29px;
+    height: 30px;
+  }
+  .tg .btn {
+    padding: 9px 12px;
+  }
+  .tg .plain,
+  .tg .btn.link {
+    min-height: 44px;
+  }
+  .tg .btn.link {
+    padding: 3px 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar:has(.worker-nav) {
+    position: relative;
+    padding: 12px 14px 6px;
+    gap: 6px;
+  }
+  .topbar:has(.worker-nav) .worker-nav a[href="/logout"] {
+    position: absolute;
+    right: 14px;
+    top: 2px;
+    font-size: 13px;
+  }
+  .topbar.has-mode-switch:has(.worker-nav) .mode-switch {
+    margin: 0 90px 0 0;
+  }
+  .tg h1 {
+    text-wrap: balance;
+  }
+}
+
+.tg .num {
+  padding: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.tg .decisions .btn[aria-pressed="true"] {
+  opacity: 1;
+  cursor: default;
+  border: 1px solid #88cbb9;
+}
+.tg .decisions .btn[aria-pressed="false"] {
+  color: var(--muted);
+  font-weight: 550;
+}
+.tg a.target {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 0.94rem;
+}
+.tg .row:has(.tg-icon) {
+  row-gap: 6px;
+}
+@media (max-width: 390px) {
+  .tg .hero h2 {
+    font-size: 1rem;
+    flex-wrap: nowrap;
+  }
+  .tg .hero h3 {
+    text-wrap: balance;
+  }
+}
+
+.tg label.consent {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  align-items: start;
+  color: #405768;
+  font-size: 0.9rem;
+}
+.tg label.consent input {
+  margin-top: 4px;
+}
+.tg .consent:has(:checked) {
+  color: #92400e;
+}
