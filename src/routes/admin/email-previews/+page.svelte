@@ -4,7 +4,10 @@
   import type { ActionData, PageProps } from "./$types";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import { formatDateTime } from "$lib/format";
-  import { monthlyLetterAdminHref } from "$lib/monthlyLetter";
+  import {
+    monthlyLetterAdminHref,
+    monthlyLetterHistoryHref,
+  } from "$lib/monthlyLetter";
   import { addMonths, formatMonthLabel } from "$lib/month";
   let { data, form }: PageProps = $props();
   const stats = $derived(data.deliverySummary);
@@ -44,6 +47,8 @@
   <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
     <a class="button secondary" href={monthlyLetterAdminHref}
       >次回配信のお手紙を書く</a
+    >
+    <a class="letter-link" href={monthlyLetterHistoryHref}>過去の送信分を見る</a
     >
     <a class="letter-link" href="/letters">公開済みのお手紙を読む</a>
   </div>

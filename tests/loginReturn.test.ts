@@ -35,6 +35,9 @@ describe("案件URLのログイン復帰", () => {
     "/work/a/b/0",
     "/work/a/b/9007199254740992",
     "/work/a/b/1\n",
+    "/admin/email-previews/monthly-letter/history/2026-13",
+    "/admin/email-previews/monthly-letter/history/2026-12?delivery=abc",
+    "/admin/email-previews/monthly-letter/history/2026-12/edit",
     "/letters/2026-00",
     "/letters/2026-13",
     "/letters/2026-12?next=https://evil.example",
@@ -65,6 +68,8 @@ describe("案件URLのログイン復帰", () => {
     "/work/preferences",
     "/work/preferences/2026-09",
     "/admin/email-previews/monthly-letter",
+    "/admin/email-previews/monthly-letter/history",
+    "/admin/email-previews/monthly-letter/history/2026-12",
     "/settlements/2026-08/worker",
   ])("通知先の %s をログイン復帰先に引き継ぐ", (path) => {
     expect(safeLoginReturn(path)).toBe(path);
