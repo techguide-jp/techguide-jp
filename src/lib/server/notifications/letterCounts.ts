@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, like } from "drizzle-orm";
 import { addMonths } from "$lib/month";
 import { db } from "$lib/server/db/client";
 import {
@@ -8,6 +8,7 @@ import {
   emailDeliveries as deliveries,
   emailNotificationEvents as events,
 } from "$lib/server/db/schema";
+import { emailRuntimePrefix } from "./emailRuntime";
 import { normalizeNotificationLogin } from "./contactRepository";
 import { guidanceFor } from "../settlements/monthlyGuidance";
 import { loadSettlementMonth } from "../settlements/settlementService";
@@ -48,7 +49,15 @@ export const getAudienceEstimate = async (month: string) => {
   };
 };
 
-export const getDeliverySummary = async (sendMonth: string) => {
+export const productionMonthlyDelivery = and(
+  eq(events.type, "monthly_submission_reminder"),
+  like(deliveries.idempotencyKey, `${emailRuntimePrefix(true)}/%`),
+);
+
+export const getDeliverySummary = async (
+  sendMonth: string,
+  options: { productionOnly?: boolean } = {},
+) => {
   const [rows, [answered]] = await Promise.all([
     db
       .select({ status: deliveries.status, value: count() })
@@ -57,7 +66,9 @@ export const getDeliverySummary = async (sendMonth: string) => {
       .where(
         and(
           eq(events.month, addMonths(sendMonth, -1)),
-          eq(events.type, "monthly_submission_reminder"),
+          options.productionOnly
+            ? productionMonthlyDelivery
+            : eq(events.type, "monthly_submission_reminder"),
         ),
       )
       .groupBy(deliveries.status),

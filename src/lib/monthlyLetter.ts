@@ -1,6 +1,7 @@
 import { addMonths, currentJstMonth, formatMonthLabel } from "$lib/month";
 
 export const monthlyLetterAdminHref = "/admin/email-previews/monthly-letter";
+export const monthlyLetterHistoryHref = `${monthlyLetterAdminHref}/history`;
 export const monthlyLetterMaxLength = 4000;
 export const monthlyLetterSubjectMaxLength = 200;
 export const monthlyLetterCutoffHour = 3;

@@ -8,6 +8,7 @@
   import { markdownInline } from "$lib/markdownInline";
   import {
     monthlyLetterCutoffHour,
+    monthlyLetterHistoryHref,
     monthlyLetterMaxLength,
     monthlyLetterSubjectMaxLength,
     monthlyLetterSubmissionStatuses,
@@ -139,6 +140,29 @@
     <h1>月次のお手紙</h1>
     <p>{formatMonthLabel(data.sendMonth)}1日 9時台（日本時間）に配信</p>
   </div>
+  <a
+    class="button secondary"
+    href={monthlyLetterHistoryHref}
+    target="_blank"
+    rel="noopener noreferrer"
+    >過去の送信分を見る<span class="sr-only">（新しいタブで開く）</span>
+    <svg
+      class="ml-2"
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+    >
+      <path
+        d="M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"
+      />
+    </svg>
+  </a>
 </section>
 
 <section class="panel audience">

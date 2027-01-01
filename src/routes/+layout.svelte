@@ -43,6 +43,7 @@
     "/admin/project-health": "Project確認",
     "/admin/email-previews": "メール通知",
     "/admin/email-previews/monthly-letter": "月次のお手紙",
+    "/admin/email-previews/monthly-letter/history/[[month]]": "過去の送信分",
     "/workers/[login]": "プロフィール",
     "/settlements/[month]": "月次一覧",
     "/settlements/[month]/[assignee]": "精算詳細",
