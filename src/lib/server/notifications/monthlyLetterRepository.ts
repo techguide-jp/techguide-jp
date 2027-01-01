@@ -83,6 +83,7 @@ export const getLetterForReader = async (month: string, login: string) => {
   const [row] = await db
     .select({
       body: monthlyWorkerLetters.body,
+      image: monthlyWorkerLetters.image,
       displayName: workerProfiles.displayName,
       answered: sql<boolean>`${monthlyWorkerSurveyResponses.workerLogin} is not null`,
     })
@@ -105,14 +106,15 @@ export const getLetterForReader = async (month: string, login: string) => {
 export const saveMonthlyWorkerLetter = async (input: {
   sendMonth: string;
   body: string;
+  image: typeof monthlyWorkerLetters.$inferSelect.image;
   updatedBy: string;
   version: number;
 }): Promise<boolean> => {
-  const { sendMonth, body, updatedBy, version } = input;
+  const { sendMonth, body, image, updatedBy, version } = input;
   if (version === 0) {
     const rows = await db
       .insert(monthlyWorkerLetters)
-      .values({ sendMonth, body, updatedBy })
+      .values({ sendMonth, body, image, updatedBy })
       .onConflictDoNothing({ target: monthlyWorkerLetters.sendMonth })
       .returning();
     return rows.length > 0;
@@ -121,6 +123,7 @@ export const saveMonthlyWorkerLetter = async (input: {
     .update(monthlyWorkerLetters)
     .set({
       body,
+      image,
       updatedBy,
       updatedAt: new Date(),
       version: sql`${monthlyWorkerLetters.version} + 1`,

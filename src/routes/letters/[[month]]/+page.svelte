@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { letterImageSrc } from "$lib/monthlyLetterImage";
   import InlineMarkdown from "$lib/components/InlineMarkdown.svelte";
   import { readLetterBlocks } from "$lib/letterBlocks";
   import { markdownInline } from "$lib/markdownInline";
@@ -55,6 +56,13 @@
         </p>
       {/if}
       <div class="body">
+        {#if letter.image}
+          <img
+            class="letter-image"
+            src={letterImageSrc(letter.image)}
+            alt={letter.image.alt}
+          />
+        {/if}
         {#each readLetterBlocks(letter.body) as block, i (i)}
           {#if block.kind === "heading"}
             <svelte:element
@@ -112,6 +120,12 @@
 {/if}
 
 <style>
+  .letter-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+  }
   .reader {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 232px;

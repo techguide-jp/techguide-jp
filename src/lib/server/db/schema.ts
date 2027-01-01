@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { MonthlyLetterImage } from "$lib/monthlyLetterImage";
 import type { PaymentNoticeDocument } from "$lib/server/notices/noticeTypes";
 import type {
   WorkerSurveyAnswer,
@@ -622,6 +623,7 @@ export const monthlyWorkerLetters = pgTable(
   {
     sendMonth: text("send_month").primaryKey(),
     body: text("body").notNull(),
+    image: jsonb("image").$type<MonthlyLetterImage>(),
     version: integer("version").notNull().default(1),
     updatedBy: text("updated_by").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

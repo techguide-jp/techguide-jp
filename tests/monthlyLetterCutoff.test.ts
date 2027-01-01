@@ -104,6 +104,7 @@ describe("月次のお手紙と設問の保存期限（日本時間）", () => {
     });
     expect(saveMonthlyWorkerLetter).toHaveBeenCalledWith({
       ...input,
+      image: null,
       version: 1,
       updatedBy: "admin",
     });
@@ -148,6 +149,7 @@ describe("月次のお手紙と設問の保存期限（日本時間）", () => {
     expect(saveMonthlyWorkerLetter).toHaveBeenCalledWith({
       sendMonth: "2027-02",
       version: 0,
+      image: null,
       body: "2月のお手紙",
       updatedBy: "admin",
     });

@@ -3,6 +3,8 @@
   import type { SubmitFunction } from "$app/forms";
   import ActionSubmit from "$lib/components/ActionSubmit.svelte";
   import InlineMarkdown from "$lib/components/InlineMarkdown.svelte";
+  import MonthlyLetterImageField from "$lib/components/MonthlyLetterImageField.svelte";
+  import { previewLetterImage } from "$lib/monthlyLetterImage";
   import MonthlyLetterTemplateField from "$lib/components/MonthlyLetterTemplateField.svelte";
   import { formatDateTime } from "$lib/format";
   import { markdownInline } from "$lib/markdownInline";
@@ -32,11 +34,16 @@
 
   let { data, form }: PageProps = $props();
   let pendingAction = $state<string | null>(null);
+  let processingImage = $state(false);
   const initialLetter = () => ({
+    image: data.letter?.image ? { ...data.letter.image } : null,
+    savedImage: data.letter?.image ?? null,
     body: form?.body ?? data.letter?.body ?? "",
     sendMonth: form?.sendMonth ?? data.sendMonth,
     version:
-      (form && "version" in form ? form.version : undefined) ??
+      (form && "version" in form && typeof form.version === "number"
+        ? form.version
+        : undefined) ??
       data.letter?.version ??
       0,
   });
@@ -94,6 +101,9 @@
         taxExcludedYen: 0,
         taxIncludedYen: 0,
         monthlyLetterBody: letterDraft.body,
+        monthlyLetterImage: letterDraft.image
+          ? { ...letterDraft.image, version: letterDraft.version }
+          : undefined,
         monthlyLetterTemplates: templatesDraft,
         monthlySubmissionStatus: submissionStatus,
       },
@@ -102,12 +112,23 @@
     ),
   );
   const previewHtml = $derived(
-    preview.html.replace(/<a href="[^"]*"/g, '<a aria-disabled="true"'),
+    previewLetterImage(
+      preview.html,
+      data.sendMonth,
+      letterDraft.version,
+      letterDraft.image,
+    ).replace(/<a href="[^"]*"/g, '<a aria-disabled="true"'),
   );
   const submit =
     (actionName: string): SubmitFunction =>
     ({ cancel }) => {
-      if (pendingAction) {
+      if (
+        pendingAction ||
+        (actionName === "save-letter" &&
+          (letterExpired ||
+            processingImage ||
+            (letterDraft.image && !letterDraft.body.trim())))
+      ) {
         cancel();
         return;
       }
@@ -226,9 +247,22 @@
           {form.message}
         </p>
       {/if}
-      <form method="POST" action="?/save" use:enhance={submit("save-letter")}>
+      <form
+        method="POST"
+        enctype="multipart/form-data"
+        action="?/save"
+        use:enhance={submit("save-letter")}
+      >
         <input type="hidden" name="sendMonth" value={letterDraft.sendMonth} />
         <input type="hidden" name="version" value={letterDraft.version} />
+        {#key letterDraft.version}
+          <MonthlyLetterImageField
+            bind:image={letterDraft.image}
+            bind:processing={processingImage}
+            saved={letterDraft.savedImage}
+            disabled={letterExpired || pendingAction === "save-letter"}
+          />
+        {/key}
         <MonthlyLetterTemplateField
           label="本文"
           name="body"
@@ -241,14 +275,22 @@
         <p id="letter-fallback" class="muted">
           本文とデフォルト文では Markdown
           で太字・リンク・見出し・箇条書きを使えます。単独の行に
-          <code>---</code> と書くと区切り線になります。 空欄で保存すると、共通設定のデフォルト文で配信します。
+          <code>---</code> と書くと区切り線になります。{#if !letterDraft.image}
+            空欄で保存すると、共通設定のデフォルト文で配信します。{/if}
         </p>
+        {#if letterDraft.image && !letterDraft.body.trim()}
+          <p class="form-error" role="status">
+            画像を載せる場合は本文も入力してください。
+          </p>
+        {/if}
         <ActionSubmit
           actionName="save-letter"
           {pendingAction}
           label="お手紙を保存"
           pendingLabel="保存中..."
-          disabled={letterExpired}
+          disabled={letterExpired ||
+            processingImage ||
+            Boolean(letterDraft.image && !letterDraft.body.trim())}
         />
       </form>
     </section>
@@ -336,7 +378,7 @@
       sandbox=""
       srcdoc={`<meta charset="utf-8"><style>body{overflow-wrap:anywhere}</style>${previewHtml}`}
     ></iframe>
-    <p class="form-hint">入力した件名と本文はプレビューにすぐ反映されます。</p>
+    <p class="form-hint">件名・画像・本文はプレビューにすぐ反映されます。</p>
   </section>
 </div>
 

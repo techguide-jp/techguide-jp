@@ -63,6 +63,7 @@ export const loadLetterArchive = async (
     currentMonth,
     letter: {
       month,
+      image: row.image,
       body: renderMonthlyLetterTemplate(row.body, values),
       answered: row.answered,
     },
