@@ -10,6 +10,8 @@ export const loginReturnCookieName = "tg_login_return";
 export const safeLoginReturn = (value: string | null | undefined): string => {
   // メールのリンクは読み取り先だけを許可し、URLやクエリの外部転送を防ぐ。
   if (
+    value === "/" ||
+    (value && /^\/reviews\/(?:tasks\/)?[0-9a-f-]{36}$/.test(value)) ||
     (value && isWorkerSurveyEntryHref(value)) ||
     value === monthlyLetterAdminHref ||
     value === monthlyLetterHistoryHref ||

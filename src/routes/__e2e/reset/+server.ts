@@ -1,5 +1,9 @@
+import { clearProjectIssuesCache } from "$lib/server/github/projectClient";
 import { error, json } from "@sveltejs/kit";
 import {
+  homeThreads,
+  reviewCampaigns,
+  reviewTasks,
   auditLogs,
   authSessions,
   emailDeliveries,
@@ -34,6 +38,10 @@ export const POST = async () => {
     throw error(404, "Not found");
   }
 
+  clearProjectIssuesCache();
+  await db.delete(homeThreads);
+  await db.delete(reviewTasks);
+  await db.delete(reviewCampaigns);
   await db.delete(auditLogs);
   await db.delete(emailDeliveries);
   await db.delete(emailNotificationEvents);

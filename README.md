@@ -152,3 +152,11 @@ pnpm db:migrate
 RUN_DB_INTEGRATION=1 pnpm test:db
 E2E_TEST_MODE=1 ADMIN_GITHUB_LOGINS=tashua314 pnpm e2e
 ```
+
+## ホームと使い心地レビュー
+
+ログイン後の入口は `/`。従来の稼働一覧は `/work` から利用できます。製品は `src/lib/reviews/model.ts`、記事はValueGate BlogのRSS、手紙と希望アンケートは既存の配信月を参照します。
+
+管理者は `/admin/reviews` で募集、応募、報告、相談・提案を確認します。改善候補にした提案は、別の開発Issueとして提案者へ依頼できます。GitHub連携には対象リポジトリのIssuesと外注管理Projectの更新権限が必要です。
+
+[使い心地レビューの運用と再開手順](docs/home-product-reviews-plan.md)

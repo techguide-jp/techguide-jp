@@ -36,6 +36,12 @@
   const currentMonth = $derived(currentJstMonth());
   const pathname = $derived(page.url.pathname);
   const titles: Record<string, string> = {
+    "/": "ホーム",
+    "/reviews/[campaign]": "募集内容",
+    "/reviews/tasks/[task]": "依頼内容",
+    "/admin/reviews": "募集管理",
+    "/admin/reviews/[campaign]": "募集管理",
+    "/admin/reviews/tasks/[task]": "依頼の確認",
     "/work": "稼働",
     "/letters/[[month]]": "お手紙",
     "/admin/work": "稼働確認",
@@ -61,7 +67,7 @@
       .join(" | "),
   );
   const homeHref = $derived(
-    data.isAdminView ? "/admin/work" : data.user ? "/work" : "/login",
+    data.isAdminView ? "/admin/work" : data.user ? "/" : "/login",
   );
   const isWorkActive = $derived(
     pathname === "/work" || pathname.startsWith("/work/"),
@@ -150,6 +156,13 @@
       {#if data.user}
         {#if data.isAdminView}
           <a
+            href="/admin/reviews"
+            class:active={pathname.startsWith("/admin/reviews")}
+            aria-current={pathname.startsWith("/admin/reviews")
+              ? "page"
+              : undefined}>募集管理</a
+          >
+          <a
             href="/admin/work"
             class:active={isAdminWorkActive}
             aria-current={isAdminWorkActive ? "page" : undefined}
@@ -194,6 +207,11 @@
             >
           {/if}
         {:else}
+          <a
+            href="/"
+            class:active={pathname === "/" || pathname.startsWith("/reviews/")}
+            aria-current={pathname === "/" ? "page" : undefined}>ホーム</a
+          >
           <a
             href="/work"
             class:active={isWorkActive}

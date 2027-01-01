@@ -6,7 +6,7 @@ import {
   type MonthlyLetterImage,
 } from "$lib/monthlyLetterImage";
 
-const validJpeg = (data: string) => {
+export const validJpeg = (data: string) => {
   if (data.length > Math.ceil(maxLetterImageBytes / 3) * 4) return false;
   const bytes = Buffer.from(data, "base64");
   if (
